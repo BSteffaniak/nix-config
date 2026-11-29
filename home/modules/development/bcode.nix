@@ -221,6 +221,10 @@ let
       { enabled = false; };
 
   baseSettings = {
+    skills.prompt.sources.user_config = {
+      advertise = "allowlist";
+      ids = [ ];
+    };
     plugins.enabled = [
       "bcode.openai-compatible"
       "bcode.bedrock"
@@ -378,6 +382,7 @@ let
         auth_pool = profile.authPool;
       };
       baseOverlay = {
+        skills.prompt.sources.user_config = finalSettings.skills.prompt.sources.user_config;
         milestones = {
           enabled = milestoneModel != null;
           follow_title = true;
