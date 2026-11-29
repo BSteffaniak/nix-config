@@ -2,6 +2,7 @@
 name: agent-plan-permissions
 description: Plan precise read-only plan-agent permission updates from current conversation context or ad-hoc instructions. Interactive — analyzes existing permissions, reviews rules one-by-one, and outputs a build-agent handoff.
 allowed-tools: Bash(git:*), Bash(python3:*), Question(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

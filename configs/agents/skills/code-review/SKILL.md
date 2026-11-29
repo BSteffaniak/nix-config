@@ -2,6 +2,7 @@
 name: code-review
 description: Review code changes from flexible git scopes (commits, branches, uncommitted changes). Interactive — identifies issues, presents findings for triage, and applies approved fixes.
 allowed-tools: Bash(git:*), Question(*), Read(*), Edit(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

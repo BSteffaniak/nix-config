@@ -2,6 +2,7 @@
 name: issue-fix-plan
 description: Read a GitHub issue, analyze it against the local codebase, and propose an implementation plan. Interactive - fetches complete issue context, validates likely impact areas, and produces a reviewable fix plan.
 allowed-tools: Bash(gh:*), Bash(git:*), Bash(jq:*), Question(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

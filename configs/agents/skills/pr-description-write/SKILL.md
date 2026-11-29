@@ -2,6 +2,7 @@
 name: pr-description-write
 description: Generate a PR title and description for the current branch and write it to a temp file.
 allowed-tools: Bash(git:*), Bash(mktemp:*), Write(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

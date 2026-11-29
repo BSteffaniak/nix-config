@@ -2,6 +2,7 @@
 name: refocus-progress-doc
 description: Refocus an active local progress document around current product truth and proper long-term repository architecture. Interactive — researches the codebase, repairs incomplete planning, previews the exact rewrite, and applies it only after approval.
 allowed-tools: Bash(git:*), Glob(*), Grep(*), Read(*), Edit(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

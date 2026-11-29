@@ -16,12 +16,13 @@ let
   permissionsDir = ../../../configs/agents/permissions;
   skillsDir = ../../../configs/agents/skills;
   # Bcode gets the shared skills plus Bcode-only skills (which may use ../_shared).
-  bcodeSkills = pkgs.runCommand "bcode-skills" { } ''
-    mkdir -p "$out"
-    cp -R ${skillsDir}/. "$out/"
-    chmod -R u+w "$out"
-    cp -R ${../../../configs/bcode/skills}/. "$out/"
-  '';
+  bcodeSkills = pkgs.symlinkJoin {
+    name = "bcode-skills";
+    paths = [
+      skillsDir
+      ../../../configs/bcode/skills
+    ];
+  };
 
   bcodeBasePermissionConfig = {
     agent = {

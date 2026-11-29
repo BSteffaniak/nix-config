@@ -251,9 +251,16 @@ let
   # so Pi-native skills in ~/.pi/agent/skills/ can coexist and override by name.
   # The whole tree is copied so relative references like ../_shared/*.md keep working.
   sharedAgentSkillsDir = ../../../configs/agents/skills;
+  portableSkill = import ../../lib/portable-skill.nix { inherit lib pkgs; };
+  portableSharedSkills = pkgs.linkFarm "portable-shared-skills" (
+    lib.mapAttrsToList (name: _: {
+      inherit name;
+      path = portableSkill (sharedAgentSkillsDir + "/${name}");
+    }) (builtins.readDir sharedAgentSkillsDir)
+  );
   sharedAgentSkillsForPi = pkgs.runCommand "pi-shared-agent-skills" { } ''
         mkdir -p "$out"
-        cp -R ${sharedAgentSkillsDir}/. "$out/"
+        cp -RL ${portableSharedSkills}/. "$out/"
         rm -rf "$out/tone-clone"
         cp -R ${inputs.tone-clone-src}/skills/tone-clone "$out/tone-clone"
         chmod -R u+w "$out"

@@ -2,6 +2,7 @@
 name: expand
 description: Elaborate on text with more detail and explanation. Read-only — prints the expanded text for you to copy.
 allowed-tools:
+disable-model-invocation: true
 ---
 
 ## User overrides

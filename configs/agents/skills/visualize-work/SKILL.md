@@ -2,6 +2,7 @@
 name: visualize-work
 description: Generate a visual, self-contained HTML walkthrough of your work, explaining what changed, how it works, and why—with diagrams, annotated code, and screenshots where available.
 allowed-tools: Bash(git:*), Bash(gh:*), Bash(python3:*), Read(*), Write(*), Question(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

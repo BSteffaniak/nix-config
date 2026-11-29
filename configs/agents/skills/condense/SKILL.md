@@ -2,6 +2,7 @@
 name: condense
 description: Rewrite text to be more concise and direct. Read-only — prints the tightened text for you to copy.
 allowed-tools:
+disable-model-invocation: true
 ---
 
 ## User overrides

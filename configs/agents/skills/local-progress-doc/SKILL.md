@@ -2,6 +2,7 @@
 name: local-progress-doc
 description: Create a local long-lived progress document grounded in the requested product outcome and the repository's proper long-term architecture. Interactive — researches the codebase, drafts an evidence-backed plan, and writes it only after approval.
 allowed-tools: Bash(git:*), Glob(*), Grep(*), Question(*), Read(*), Write(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

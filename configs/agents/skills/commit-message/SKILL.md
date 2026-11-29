@@ -2,6 +2,7 @@
 name: commit-message
 description: Generate a specific, well-crafted git commit message (title and description) for the current changes. Read-only — prints the message for you to copy.
 allowed-tools: Bash(git:*)
+disable-model-invocation: true
 ---
 
 ## User overrides

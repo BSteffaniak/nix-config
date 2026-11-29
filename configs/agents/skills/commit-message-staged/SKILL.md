@@ -2,6 +2,7 @@
 name: commit-message-staged
 description: Generate a commit message from staged changes only. Read-only — prints the message for you to copy.
 allowed-tools: Bash(git:*)
+disable-model-invocation: true
 ---
 
 ## User overrides

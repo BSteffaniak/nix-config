@@ -2,6 +2,7 @@
 name: de-slop
 description: Identify, rank, and clean up repository slop. Interactive — scans the repo, scores cleanup areas by impact and effort, then applies approved fixes one item at a time.
 allowed-tools: Bash(git:*), Bash(python3:*), Bash(rg:*), Bash(find:*), Bash(wc:*), Read(*), Glob(*), Grep(*), Question(*), Edit(*), Write(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

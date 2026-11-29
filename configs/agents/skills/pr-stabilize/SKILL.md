@@ -2,6 +2,7 @@
 name: pr-stabilize
 description: Stabilize a pull request or stacked PRs by continuously monitoring CI and review feedback, prioritizing failing jobs, then justified review fixes, then base updates, and looping until required CI is green and no valid blockers remain. Autonomous — mutates branches and GitHub state without intermediate approval.
 allowed-tools: Bash(git:*), Bash(gh:*), Bash(jq:*), Bash(tone-clone:*), Bash(bun:*), Bash(python3:*), Bash(sleep:*), Bash(date:*), Bash(mktemp:*), Read(*), Write(*), Edit(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

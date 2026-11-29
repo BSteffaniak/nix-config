@@ -2,6 +2,7 @@
 name: diff-minimize
 description: Minimize a code diff while preserving behavior. Interactive — identifies simplification opportunities, lets you choose one to deep-dive, and applies approved edits.
 allowed-tools: Bash(git:*), Bash(gh:*), Bash(jq:*), Question(*), Read(*), Edit(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

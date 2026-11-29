@@ -2,6 +2,7 @@
 name: create-skill
 description: Create a new OpenCode skill. Interactive — gathers requirements, selects structural patterns, drafts the SKILL.md, and writes the files to the correct location.
 allowed-tools: Bash(git:*), Bash(find:*), Bash(ls:*), Question(*), Write(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

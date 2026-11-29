@@ -79,6 +79,7 @@ let
 
   # Auto-discover shared agent skill directories from configs/agents/skills/
   skillsDir = ../../../configs/agents/skills;
+  portableSkill = import ../../lib/portable-skill.nix { inherit lib pkgs; };
   skillEntries = builtins.attrNames (builtins.readDir skillsDir);
 
   # Filter to actual skill directories (exclude _shared and non-skill entries)
@@ -267,7 +268,7 @@ in
           map (name: {
             name = "opencode/skills/${name}";
             value = {
-              source = skillsDir + "/${name}";
+              source = portableSkill (skillsDir + "/${name}");
               recursive = true;
             };
           }) skillEntries

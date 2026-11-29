@@ -2,6 +2,7 @@
 name: resume-progress-doc
 description: Reconstruct the current product, architecture, and implementation context of a paused effort from its progress document and codebase. Read-only — gathers evidence and stops without recommending or starting work.
 allowed-tools: Bash(git:*), Glob(*), Grep(*), Read(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

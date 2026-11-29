@@ -2,6 +2,7 @@
 name: pr-self-review
 description: Review your own pull request to find issues and produce a prioritized fix plan without posting GitHub comments.
 allowed-tools: Bash(gh:*), Bash(git:*), Read(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

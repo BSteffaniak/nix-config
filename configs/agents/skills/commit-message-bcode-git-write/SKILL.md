@@ -2,6 +2,7 @@
 name: commit-message-bcode-git-write
 description: Generate a git commit message and write it so it's pre-filled when you press `c` in bcode-git.
 allowed-tools: Bash(git:*)
+disable-model-invocation: true
 ---
 
 ## User overrides

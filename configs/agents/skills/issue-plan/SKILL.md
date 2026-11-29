@@ -2,6 +2,7 @@
 name: issue-plan
 description: Read a GitHub issue and plan how to address it. Interactive — fetches issue data, explores the codebase, and drafts a high-level implementation plan.
 allowed-tools: Bash(gh:*), Bash(git:*), Bash(jq:*), Read(*), Glob(*), Grep(*), Question(*), Task(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

@@ -2,6 +2,7 @@
 name: dep-prune
 description: Audit project dependencies and plan their removal. Interactive — analyzes usage, scores removal value vs effort, and produces per-dependency replacement plans.
 allowed-tools: Bash(git:*), Bash(cargo:*), Bash(npm:*), Bash(npx:*), Bash(yarn:*), Bash(pnpm:*), Bash(go:*), Bash(pip:*), Bash(python3:*), Bash(jq:*), Bash(rg:*), Bash(wc:*), Bash(cat:*), Bash(sort:*), Bash(head:*), Read(*), Glob(*), Grep(*), Question(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

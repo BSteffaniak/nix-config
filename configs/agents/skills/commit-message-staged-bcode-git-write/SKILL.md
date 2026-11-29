@@ -2,6 +2,7 @@
 name: commit-message-staged-bcode-git-write
 description: Generate a commit message from staged changes and write it to bcode-git's pending commit message file with minimal tool calls.
 allowed-tools: Bash(bash:*), Bash(git:*)
+disable-model-invocation: true
 ---
 
 ## User overrides

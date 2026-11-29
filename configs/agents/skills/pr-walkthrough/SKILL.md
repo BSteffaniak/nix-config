@@ -2,6 +2,7 @@
 name: pr-walkthrough
 description: Walk through a large pull request. Interactive — maps scope, context, risky areas, and a recommended review path.
 allowed-tools: Bash(gh:*), Bash(git:*), Bash(jq:*), Bash(python3:*), Read(*), Question(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

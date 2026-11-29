@@ -1,6 +1,7 @@
 ---
 name: orchestrate-lanes
 description: Coordinate parallel Bcode child sessions in one shared checkout with exclusive write ownership, using Bcode's native delegation tools. Inspect progress, integrate useful work, and verify requested outcomes rather than merely dispatching workers.
+disable-model-invocation: true
 ---
 
 ## Purpose and authority

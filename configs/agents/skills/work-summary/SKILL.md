@@ -2,6 +2,7 @@
 name: work-summary
 description: Generate a summary of what you accomplished in a given time period. Gathers data from git commits, GitHub PRs, Linear issues, and OpenCode sessions, then produces a polished changelog-style output.
 allowed-tools: Bash(git:*), Bash(gh:*), Bash(linear:*), Bash(python3:*), Bash(jq:*), Bash(find:*), Bash(mktemp:*), Bash(date:*), Bash(sort:*), Bash(wc:*), Question(*), Write(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

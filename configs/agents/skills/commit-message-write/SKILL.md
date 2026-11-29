@@ -2,6 +2,7 @@
 name: commit-message-write
 description: Generate a git commit message and write it so it's pre-filled when you run `git commit`.
 allowed-tools: Bash(git:*)
+disable-model-invocation: true
 ---
 
 ## User overrides

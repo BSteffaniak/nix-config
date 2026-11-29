@@ -2,6 +2,7 @@
 name: code-scanning-address
 description: Address GitHub code scanning alerts. Interactive - fetches open alerts, triages each finding, and with approval applies code fixes and/or dismisses invalid alerts.
 allowed-tools: Bash(gh:*), Bash(git:*), Bash(jq:*), Read(*), Glob(*), Grep(*), Edit(*), Question(*)
+disable-model-invocation: true
 ---
 
 ## User overrides

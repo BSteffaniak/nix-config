@@ -1,6 +1,7 @@
 ---
 name: adversarial-review
 description: Harden PRs, branches, commits, or local changes through independent adversarial reviews, review adjudication, and autonomous fix-and-verify loops until ready.
+disable-model-invocation: true
 ---
 
 ## Command execution

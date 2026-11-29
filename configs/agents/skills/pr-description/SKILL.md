@@ -2,6 +2,7 @@
 name: pr-description
 description: Generate a PR title and description for the current branch's changes. Read-only — prints the markdown for you to copy.
 allowed-tools: Bash(git:*)
+disable-model-invocation: true
 ---
 
 ## User overrides

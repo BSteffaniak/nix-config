@@ -2,6 +2,7 @@
 name: commit-message-staged-write
 description: Generate a commit message from staged changes only and write it so it's pre-filled when you run `git commit`.
 allowed-tools: Bash(git:*)
+disable-model-invocation: true
 ---
 
 ## User overrides

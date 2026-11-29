@@ -2,6 +2,7 @@
 name: self-improve-skill
 description: Analyze how a skill execution went and propose fixes to the SKILL.md source. Interactive — reviews the conversation for command failures, workarounds, and deviations, then applies approved changes.
 allowed-tools: Bash(git:*), Bash(python3:*), Read(*), Write(*), Question(*)
+disable-model-invocation: true
 ---
 
 ## User overrides
