@@ -18,7 +18,8 @@ let
     postBuild = ''
       # The bundled runtime does not reliably use the system CA bundle by default.
       wrapProgram "$out/bin/claude" \
-        --set-default NODE_EXTRA_CA_CERTS /etc/ssl/certs/ca-certificates.crt
+        --set-default NODE_EXTRA_CA_CERTS /etc/ssl/certs/ca-certificates.crt \
+        --set-default CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP 1
     '';
   };
   ollamaHost =
