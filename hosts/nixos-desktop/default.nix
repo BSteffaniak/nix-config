@@ -191,6 +191,8 @@
       "networkmanager"
       "wheel"
       "docker"
+      # Raw access to optical drives (/dev/sr*) for bdvd / libdvdread / libdvdcss.
+      "cdrom"
     ];
     packages = with pkgs; [
       signal-desktop
