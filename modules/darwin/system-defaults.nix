@@ -45,6 +45,15 @@ let
     fi
   '';
 
+  user = config.system.primaryUser;
+  # macOS reads menu bar spacing from the per-machine (ByHost) global domain,
+  # which nix-darwin's NSGlobalDomain options don't write to.
+  writeMenuBarSetting =
+    key: value:
+    lib.optionalString (value != null) ''
+      launchctl asuser "$(id -u -- ${user})" sudo --user=${user} -- defaults -currentHost write -g ${key} -int ${toString value}
+    '';
+
   needsDisplayCtl = cfg.disableAutoBrightness || cfg.disableTrueTone;
 
 in
@@ -94,6 +103,18 @@ in
       description = "Show seconds in the menu bar clock";
     };
 
+    menuBarItemSpacing = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.unsigned;
+      default = 6;
+      description = "Horizontal spacing between menu bar status items (macOS default is ~16). Set to null to leave unmanaged. Takes effect after logging out.";
+    };
+
+    menuBarItemPadding = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.unsigned;
+      default = 6;
+      description = "Padding around menu bar status items' selection highlight (macOS default is ~16). Set to null to leave unmanaged. Takes effect after logging out.";
+    };
+
     disableAutoBrightness = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -117,6 +138,10 @@ in
       NSGlobalDomain.AppleICUForce24HourTime = cfg.use24HourClock;
 
       menuExtraClock.ShowSeconds = cfg.showClockSeconds;
+
+      NSGlobalDomain.NSStatusItemSpacing = cfg.menuBarItemSpacing;
+      NSGlobalDomain.NSStatusItemSelectionPadding = cfg.menuBarItemPadding;
+
       # Keep repeat timing in macOS preferences so reconnecting keyboards uses
       # the same settings: ~167 ms initial delay and ~17 ms repeat interval.
       NSGlobalDomain.KeyRepeat = lib.mkIf cfg.fastKeyRepeat 1;
@@ -140,6 +165,9 @@ in
     # Use pmset directly to prevent display sleep on all power sources (AC, battery, UPS)
     # systemsetup -setDisplaySleep is unreliable on newer macOS versions
     system.activationScripts.postActivation.text = lib.concatStrings [
+      (writeMenuBarSetting "NSStatusItemSpacing" cfg.menuBarItemSpacing)
+      (writeMenuBarSetting "NSStatusItemSelectionPadding" cfg.menuBarItemPadding)
+
       (lib.optionalString cfg.preventSleep ''
         echo "configuring display sleep prevention (all power sources)..." >&2
         pmset -a displaysleep 0
