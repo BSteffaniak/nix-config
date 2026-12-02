@@ -1,5 +1,8 @@
 {
-    "rev": "5db7849218ca5e70f9d02b143138774350586adc",
-    "cargoHash": "sha256-p8cUUem16W2UXKsz9GSUSyE/+3040SA2ZLsulsiA+H8=",
-    "mermaidGuestCargoHash": "sha256-xphvAMwUKgPyR343JVzDCEBwS3JocedYzLwHSACMvt4="
+  "rev": "d68b4883df07ddd6e7880f757b36a959aaad8822",
+  "cargoHash": "sha256-ZyyuvhbVS4zr+G2tivHaBfiPKPVPAupzwJ5APJRvG+A=",
+  "mermaidGuestCargoHash": "sha256-xphvAMwUKgPyR343JVzDCEBwS3JocedYzLwHSACMvt4=",
+  "xrayWebNpmDepsHash": "sha256-9x0cH8glNUWzDJV3P0ON+n+Hk2YQ/lG3rj3N9qvLakM=",
+  "tuiWebBindgenSrcHash": "sha256-9Og1O/6/VC3sc5hBjoIWBErmLW2UHGMsTQO+6+m/dng=",
+  "tuiWebBindgenCargoHash": "sha256-j81sUf1m5yXU4FJfGj7GV+hdqVCV8mRmNb0QIsMCjqw="
 }

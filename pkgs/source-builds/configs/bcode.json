@@ -7,10 +7,15 @@
     "nativeBuildInputs": ["pkg-config", "cmake", "git"],
     "buildInputs": ["openssl", "libiconv"],
     "rustToolchain": "stable",
-    "env": {
-        "BCODE_TESSERACT_ARTIFACT_CACHE": ".cache/bcode-tesseract-artifacts",
-        "BCODE_TESSERACT_SOURCE_CACHE": ".cache/bcode-tesseract-sources"
-    },
     "cargoBuildFlags": ["--package", "bcode", "--features", "distribution"],
-    "bmuxMermaidGuest": true
+    "providers": [
+        "bmux-mermaid-guest",
+        "bcode-tesseract",
+        "bcode-xray-web",
+        "bcode-tui-web",
+        {
+            "name": "git-revision",
+            "env": "BCODE_BUILD_GIT_REVISION"
+        }
+    ]
 }

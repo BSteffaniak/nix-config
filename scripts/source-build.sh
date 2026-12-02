@@ -298,22 +298,24 @@ EOF
 	echo "$hash"
 }
 
-# ── BMUX Mermaid guest hash computation ─────────────────────────────
-# Packages with "bmuxMermaidGuest": true build the guest from the
-# bmux_mermaid_render crate they vendor; hash that guest's own Cargo.lock.
-compute_bmux_mermaid_guest_hash() {
+# ── Provider hash computation ───────────────────────────────────────
+# Packages with "providers" (pkgs/source-builds/providers) may pin extra hashes
+# for inputs their build scripts would otherwise fetch. Each provider declares
+# them as `hashFields.<field> = hash: <fixed-output derivation>`.
+
+# Nix expression evaluating the providers of $1 against plain nixpkgs.
+# $2 is the package's cargo hash (some providers inspect vendored crates);
+# $3 is a JSON object of provider hashes already known.
+provider_context_expr() {
 	local project="$1"
-	local cargo_hash="$2"
+	local cargo_hash="${2:-}"
+	local known_hashes="${3:-{\}}"
 	local config_file="$CONFIGS_DIR/$project.json"
-	local flake_input pname store_path
+	local flake_input pname store_path rev
 	flake_input=$(jq -r '.flakeInput' "$config_file")
 	pname=$(jq -r '.pname' "$config_file")
-
-	if jq -e '.cargoLockFile' "$config_file" >/dev/null; then
-		err "$project: bmuxMermaidGuest does not support cargoLockFile."
-		return 1
-	fi
 	store_path=$(get_input_store_path "$flake_input") || return 1
+	rev=$(get_locked_rev "$flake_input")
 
 	local current_system nixpkgs_input nixpkgs_path
 	current_system=$(nix eval --raw --impure --expr builtins.currentSystem)
@@ -324,43 +326,67 @@ compute_bmux_mermaid_guest_hash() {
 	fi
 	nixpkgs_path=$(get_input_store_path "$nixpkgs_input") || return 1
 
-	local nix_expr
-	nix_expr=$(
-		cat <<EOF
+	cat <<EOF
 let
   pkgs = import $nixpkgs_path { system = builtins.currentSystem; };
   fetchCargoVendor = import $REPO_ROOT/pkgs/source-builds/fetch-cargo-vendor.nix { inherit pkgs; };
-  mermaidGuest = import $REPO_ROOT/pkgs/source-builds/bmux-mermaid-guest.nix { inherit pkgs fetchCargoVendor; };
-  cargoDeps = fetchCargoVendor {
-    src = $store_path;
-    name = "${pname}-vendor";
-    hash = "$cargo_hash";
-    env.PYTHONPATH = builtins.toString $CARGO_VENDOR_PYTHONPATH;
-  };
 in
-mermaidGuest.vendor {
-  name = "${pname}-mermaid-guest";
-  source = mermaidGuest.vendoredSource cargoDeps;
-  hash = "";
+import $REPO_ROOT/pkgs/source-builds/providers {
+  inherit pkgs fetchCargoVendor;
+  name = "$project";
+  config = builtins.fromJSON (builtins.readFile $config_file);
+  source = { src = $store_path; rev = "$rev"; hashes = builtins.fromJSON ''$known_hashes''; };
+  cargoDeps =
+    if "$cargo_hash" == "" then
+      throw "$project: provider hashes that inspect vendored crates need the cargo hash"
+    else
+      fetchCargoVendor {
+        src = $store_path;
+        name = "${pname}-vendor";
+        hash = "$cargo_hash";
+        env.PYTHONPATH = builtins.toString $CARGO_VENDOR_PYTHONPATH;
+      };
 }
 EOF
-	)
+}
 
-	info "Fetching ${BOLD}$project${NC}'s Mermaid guest dependencies..." >&2
+# Print the hash fields the providers of $1 pin, in computation order.
+provider_hash_fields() {
+	local project="$1"
+	local config_file="$CONFIGS_DIR/$project.json"
+	jq -e '.providers // [] | length > 0' "$config_file" >/dev/null || return 0
+	local expr
+	expr=$(provider_context_expr "$project") || return 1
+	nix eval --impure --json --expr "($expr).hashFieldOrder" | jq -r '.[]'
+}
+
+# Compute provider hash field $2 of $1, given its cargo hash $3 and a JSON
+# object $4 of the provider hashes computed before it.
+compute_provider_hash() {
+	local project="$1"
+	local field="$2"
+	local cargo_hash="$3"
+	local known_hashes="${4:-{\}}"
+	local context nix_expr
+	context=$(provider_context_expr "$project" "$cargo_hash" "$known_hashes") || return 1
+	nix_expr="(${context}).hashFields.${field} \"\""
+
+	info "Fetching ${BOLD}$project${NC}'s ${field} inputs..." >&2
 	local build_output hash
 	build_output=$(nix build --impure --no-link --expr "$nix_expr" 2>&1) || true
 	hash=$(echo "$build_output" |
 		sed -n 's/.*got:[[:space:]]*\(sha256-[A-Za-z0-9+/=]*\).*/\1/p' |
 		head -1)
 	if [ -z "$hash" ]; then
-		err "Could not extract the Mermaid guest hash from nix build output."
+		err "Could not extract $field from nix build output."
 		echo "$build_output" | tail -20 >&2
 		return 1
 	fi
 
-	info "Validating assembled Mermaid guest dependencies..." >&2
-	if ! nix build --impure --no-link --expr "${nix_expr/hash = \"\";/hash = \"$hash\";}" >&2; then
-		err "Mermaid guest vendor assembly failed; leaving saved hash unchanged."
+	# The mismatch only validates the download; build the real output too.
+	info "Validating ${field}..." >&2
+	if ! nix build --impure --no-link --expr "(${context}).hashFields.${field} \"$hash\"" >&2; then
+		err "$field did not build with the discovered hash; leaving saved hashes unchanged."
 		return 1
 	fi
 	echo "$hash"
@@ -466,11 +492,18 @@ update_project() {
 		fi
 	done < <(jq -r '.additionalCargoLocks // {} | to_entries[] | [.key, .value] | @tsv' "$config_file")
 
-	local mermaid_guest
-	mermaid_guest=$(jq -r '.bmuxMermaidGuest // false' "$config_file")
-	if [ "$mermaid_guest" = true ] && { [ ! -f "$hash_file" ] || ! jq -e '.mermaidGuestCargoHash | strings | startswith("sha256-")' "$hash_file" >/dev/null; }; then
-		missing_extra_hashes=true
+	if jq -e 'has("bmuxMermaidGuest")' "$config_file" >/dev/null; then
+		err "$project: \"bmuxMermaidGuest\" was replaced by \"providers\": [\"bmux-mermaid-guest\"]"
+		return 1
 	fi
+	local provider_fields
+	provider_fields=$(provider_hash_fields "$project") || return 1
+	while IFS= read -r field; do
+		[ -n "$field" ] || continue
+		if [ ! -f "$hash_file" ] || ! jq -e --arg field "$field" '.[$field] | strings | startswith("sha256-")' "$hash_file" >/dev/null; then
+			missing_extra_hashes=true
+		fi
+	done <<<"$provider_fields"
 
 	if [ "$current_rev" = "$locked_rev" ] && [ "$missing_extra_hashes" = false ]; then
 		ok "$project: hash is current (rev ${DIM}${locked_rev:0:7}${NC})"
@@ -510,10 +543,11 @@ update_project() {
 		extra_hashes=$(jq --arg field "$field" --arg hash "$extra_hash" '. + {($field): $hash}' <<<"$extra_hashes")
 	done < <(jq -r '.additionalCargoLocks // {} | to_entries[] | [.key, .value] | @tsv' "$config_file")
 
-	if [ "$mermaid_guest" = true ]; then
-		extra_hash=$(compute_bmux_mermaid_guest_hash "$project" "$new_hash") || return 1
-		extra_hashes=$(jq --arg hash "$extra_hash" '. + {mermaidGuestCargoHash: $hash}' <<<"$extra_hashes")
-	fi
+	while IFS= read -r field; do
+		[ -n "$field" ] || continue
+		extra_hash=$(compute_provider_hash "$project" "$field" "$new_hash" "$extra_hashes") || return 1
+		extra_hashes=$(jq --arg field "$field" --arg hash "$extra_hash" '. + {($field): $hash}' <<<"$extra_hashes")
+	done <<<"$provider_fields"
 
 	# Write the hash file
 	jq -n \

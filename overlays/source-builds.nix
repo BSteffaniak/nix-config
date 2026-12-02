@@ -10,9 +10,9 @@
 #
 # Complex builds set "complex": true and get their own overlay file.
 #
-# Packages that embed BMUX's Mermaid renderer set "bmuxMermaidGuest": true.
-# Their guest is built from the renderer they vendor themselves and pinned by
-# `mermaidGuestCargoHash` (see pkgs/source-builds/bmux-mermaid-guest.nix).
+# Inputs a build script would fetch or build with network access (BMUX's
+# Mermaid guest, Tesseract sources, web UIs) come from "providers"; see
+# pkgs/source-builds/providers/default.nix.
 { inputs }:
 final: prev:
 let
@@ -60,40 +60,24 @@ let
         fetchCargoVendor = fetchCargoVendorFor rustPlatform;
       };
       pkgsByName = names: map (n: final.${n}) names;
-      mermaidGuest = import ../pkgs/source-builds/bmux-mermaid-guest.nix {
-        pkgs = final;
-        fetchCargoVendor = fetchCargoVendorFor rustPlatform;
-      };
-      withMermaidGuest =
-        pkg:
-        if !(config.bmuxMermaidGuest or false) then
-          pkg
-        else if !(source.hashes ? mermaidGuestCargoHash) then
-          throw "${name}: mermaidGuestCargoHash is missing. Run: ./scripts/source-build.sh update ${name}"
-        else
-          let
-            guest = mermaidGuest.build {
-              name = "${config.pname}-mermaid-guest";
-              source = mermaidGuest.vendoredSource pkg.cargoDeps;
-              hash = source.hashes.mermaidGuestCargoHash;
-              toolchain = final.rustStable;
-            };
-          in
-          pkg.overrideAttrs (old: {
-            BMUX_MERMAID_WASM_PATH = "${guest}/lib/mermaid.wasm";
-            passthru = (old.passthru or { }) // {
-              mermaidGuest = guest;
-            };
-          });
       cargoBuildFlags = config.cargoBuildFlags or [ ];
       nativeBuildInputs = pkgsByName (config.nativeBuildInputs or [ ]);
       buildInputs = pkgsByName (config.buildInputs or [ ]);
+      withProviders =
+        pkg:
+        (import ../pkgs/source-builds/providers {
+          pkgs = final;
+          fetchCargoVendor = fetchCargoVendorFor rustPlatform;
+          inherit name config source;
+          inherit (pkg) cargoDeps;
+        }).apply
+          pkg;
     in
     if source == null then
       { }
     else
       {
-        ${config.pname} = withMermaidGuest (
+        ${config.pname} = withProviders (
           buildRustPackage (
             {
               inherit (config) pname;

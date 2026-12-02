@@ -107,8 +107,8 @@ update_project example
         self.assertEqual(record["guestCargoHash"], "sha256-guest")
 
 
-class MermaidGuestTests(unittest.TestCase):
-    """bmuxMermaidGuest packages pin their own guest hash alongside cargoHash."""
+class ProviderHashTests(unittest.TestCase):
+    """Provider hash fields are pinned alongside cargoHash."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -127,7 +127,7 @@ class MermaidGuestTests(unittest.TestCase):
                     "pname": "example",
                     "buildSystem": "rust",
                     "hashField": "cargoHash",
-                    "bmuxMermaidGuest": True,
+                    "providers": ["bmux-mermaid-guest"],
                 }
             )
         )
@@ -136,7 +136,9 @@ class MermaidGuestTests(unittest.TestCase):
     def update(self, initial, fail_guest=False):
         self.hash_file.write_text(json.dumps(initial))
         guest = (
-            "return 1" if fail_guest else '[ "$2" = sha256-host ] && echo sha256-guest'
+            "return 1"
+            if fail_guest
+            else '[ "$2" = mermaidGuestCargoHash ] && [ "$3" = sha256-host ] && echo sha256-guest'
         )
         return subprocess.run(
             [
@@ -146,7 +148,8 @@ class MermaidGuestTests(unittest.TestCase):
 source "{self.script}"
 get_locked_rev() {{ echo current; }}
 compute_cargo_hash() {{ echo sha256-host; }}
-compute_bmux_mermaid_guest_hash() {{ {guest}; }}
+provider_hash_fields() {{ echo mermaidGuestCargoHash; }}
+compute_provider_hash() {{ {guest}; }}
 update_project example
 """,
             ],
@@ -185,6 +188,43 @@ update_project example
         result = self.update(old, fail_guest=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(self.hash_file.read_text()), old)
+
+
+class LegacyMermaidFlagTests(unittest.TestCase):
+    def test_legacy_flag_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pkgs/source-builds/configs").mkdir(parents=True)
+            (root / "pkgs/source-builds/hashes").mkdir(parents=True)
+            (root / "scripts").mkdir()
+            script = root / "scripts/source-build.sh"
+            script.write_text(
+                (REPO / "scripts/source-build.sh")
+                .read_text()
+                .removesuffix('main "$@"\n')
+            )
+            (root / "pkgs/source-builds/configs/example.json").write_text(
+                json.dumps(
+                    {
+                        "flakeInput": "example-src",
+                        "pname": "example",
+                        "buildSystem": "rust",
+                        "hashField": "cargoHash",
+                        "bmuxMermaidGuest": True,
+                    }
+                )
+            )
+            result = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    f'source "{script}"\nget_locked_rev() {{ echo current; }}\nupdate_project example\n',
+                ],
+                text=True,
+                capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("providers", result.stderr)
 
 
 if __name__ == "__main__":

@@ -207,13 +207,24 @@ Simple Rust packages require only:
 `overlays/source-builds.nix` picks up configs automatically. Optional fields:
 `doCheck`, `cargoBuildFlags`, `nativeBuildInputs`, `buildInputs`,
 `rustToolchain` (`"stable"`/`"nightly"`), `env`, `postInstallFile`,
-`bmuxMermaidGuest`.
+`providers`.
 
-Any package that depends on BMUX's `bmux_mermaid_render` crate **must** set
-`"bmuxMermaidGuest": true` (the build fails with "could not build embedded
-Mermaid guest" otherwise). The guest is then built from that package's own
-vendored renderer, so its pin never needs to match `bmux-src`. Don't add
-per-package `BMUX_MERMAID_WASM_PATH` overrides or rev-matching checks.
+#### Build-input providers
+
+Builds must work in the Nix sandbox (on by default on NixOS; off on
+nix-darwin, so a Mac build passing proves nothing). When a `build.rs` would
+download something or run a nested build (npm, a wasm build, sources fetched
+by URL), don't add network workarounds or `env` paths: add a **provider** in
+`pkgs/source-builds/providers/<name>.nix` and list it in the config's
+`"providers"`. A provider builds or fetches the input as its own derivation,
+attaches it (usually an env var the build script reads), and sets the tool's
+offline flag so a missing input fails on every platform. Extra pinned hashes
+are declared as `hashFields` and computed by `./scripts/source-build.sh
+update`. See `pkgs/source-builds/providers/default.nix` for the interface.
+
+- `bmux-mermaid-guest` — **required** for any package depending on BMUX's `bmux_mermaid_render` crate (the build otherwise fails with "could not build embedded Mermaid guest"). The guest is built from that package's own vendored renderer, so its pin never needs to match `bmux-src`. Don't add per-package `BMUX_MERMAID_WASM_PATH` overrides or rev-matching checks.
+- `bcode-tesseract`, `bcode-xray-web`, `bcode-tui-web` — bcode's bundled OCR, X-ray inspector UI and browser TUI.
+- `git-revision` (`{ "name": "git-revision", "env": "VAR" }`) — passes the locked commit to build scripts that would otherwise run `git`.
 
 **Complex builds** set `"complex": true` and get a standalone file in
 `overlays/` (see `cronstrue.nix`, `sendsafely-java.nix`). Use
