@@ -200,14 +200,16 @@ in
         {
           source = ../../../configs/worktree-setup/config.toml;
         };
-    programs.git = lib.mkIf cfg.worktreeSetup.enable {
-      enable = true;
-      hooks.post-checkout = pkgs.runCommand "worktree-setup-post-checkout" { } ''
+    programs.git.enable = lib.mkIf cfg.worktreeSetup.enable true;
+    # A hook step (see myConfig.shell.git.hooks.steps), so it shares
+    # post-checkout with other modules' steps.
+    myConfig.shell.git.hooks.steps.post-checkout = lib.mkIf cfg.worktreeSetup.enable [
+      (pkgs.runCommand "worktree-setup-post-checkout" { } ''
         ${lib.getExe' pkgs.worktree-setup "worktree-setup"} hook render post-checkout \
           --executable ${lib.escapeShellArg (lib.getExe' pkgs.worktree-setup "worktree-setup")} > "$out"
         chmod +x "$out"
-      '';
-    };
+      '')
+    ];
 
     # Package installs
     home.packages = lib.mkMerge [
