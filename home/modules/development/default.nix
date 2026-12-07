@@ -19,6 +19,7 @@
     ./bcode-git.nix
     ./bclean.nix
     ./bdata.nix
+    ./bdag.nix
     ./opencode.nix
     ./pi.nix
     ./lspmux.nix
