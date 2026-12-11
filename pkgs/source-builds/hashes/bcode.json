@@ -1,8 +1,8 @@
 {
-  "rev": "d68b4883df07ddd6e7880f757b36a959aaad8822",
-  "cargoHash": "sha256-ZyyuvhbVS4zr+G2tivHaBfiPKPVPAupzwJ5APJRvG+A=",
-  "mermaidGuestCargoHash": "sha256-xphvAMwUKgPyR343JVzDCEBwS3JocedYzLwHSACMvt4=",
-  "xrayWebNpmDepsHash": "sha256-9x0cH8glNUWzDJV3P0ON+n+Hk2YQ/lG3rj3N9qvLakM=",
-  "tuiWebBindgenSrcHash": "sha256-9Og1O/6/VC3sc5hBjoIWBErmLW2UHGMsTQO+6+m/dng=",
-  "tuiWebBindgenCargoHash": "sha256-j81sUf1m5yXU4FJfGj7GV+hdqVCV8mRmNb0QIsMCjqw="
+    "rev": "d68b4883df07ddd6e7880f757b36a959aaad8822",
+    "cargoHash": "sha256-ZyyuvhbVS4zr+G2tivHaBfiPKPVPAupzwJ5APJRvG+A=",
+    "mermaidGuestCargoHash": "sha256-xphvAMwUKgPyR343JVzDCEBwS3JocedYzLwHSACMvt4=",
+    "xrayWebNpmDepsHash": "sha256-9x0cH8glNUWzDJV3P0ON+n+Hk2YQ/lG3rj3N9qvLakM=",
+    "tuiWebBindgenSrcHash": "sha256-9Og1O/6/VC3sc5hBjoIWBErmLW2UHGMsTQO+6+m/dng=",
+    "tuiWebBindgenCargoHash": "sha256-j81sUf1m5yXU4FJfGj7GV+hdqVCV8mRmNb0QIsMCjqw="
 }

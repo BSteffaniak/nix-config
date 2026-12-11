@@ -93,7 +93,8 @@ these, rewrite it before presenting to the user.
 **Bad:**
 
 > This case is already handled — the caller at `src/api/client.ts:55` wraps
-> this in a try/catch that catches and logs `ApiError`. Adding a duplicate catch
+> this in a try/catch that catches and logs `ApiError`. Adding a duplicate
+> catch
 > here would suppress the error before it reaches the centralized handler.
 
 **Good:**
@@ -117,7 +118,8 @@ these, rewrite it before presenting to the user.
 **Bad:**
 
 > We went with the inline approach here because the shared helper doesn't
-> support async iteration (see `src/utils/helper.ts:28`). Refactoring the helper
+> support async iteration (see `src/utils/helper.ts:28`). Refactoring the
+> helper
 > is tracked in #456.
 
 **Good:**
@@ -140,7 +142,8 @@ these, rewrite it before presenting to the user.
 **Good:**
 
 > caching implementation looks solid overall. main concern is a race condition
-> in the invalidation logic, and the fallback path needs better error handling.
+> in the invalidation logic, and the fallback path needs better error
+> handling.
 > details in the inline comments.
 
 ### PR annotations (pr-annotate)
@@ -149,7 +152,8 @@ these, rewrite it before presenting to the user.
 
 > This function was intentionally split from the original `processAll` to enable
 > individual item processing for the batch retry logic introduced in #234. The
-> retry handler needs to re-process specific failed items without re-running the
+> retry handler needs to re-process specific failed items without re-running
+> the
 > entire batch.
 
 **Good:**

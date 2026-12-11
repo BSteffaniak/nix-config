@@ -440,9 +440,9 @@ function extractResponseText(response: { content?: unknown }): string {
         .filter((content): content is { type: "text"; text: string } => {
             return Boolean(
                 content &&
-                typeof content === "object" &&
-                (content as { type?: unknown }).type === "text" &&
-                typeof (content as { text?: unknown }).text === "string",
+                    typeof content === "object" &&
+                    (content as { type?: unknown }).type === "text" &&
+                    typeof (content as { text?: unknown }).text === "string",
             );
         })
         .map((content) => content.text)
@@ -475,11 +475,11 @@ async function adaptWithLlm(
         (model, index, models) => {
             return Boolean(
                 model &&
-                models.findIndex(
-                    (other) =>
-                        other?.provider === model.provider &&
-                        other?.id === model.id,
-                ) === index,
+                    models.findIndex(
+                        (other) =>
+                            other?.provider === model.provider &&
+                            other?.id === model.id,
+                    ) === index,
             );
         },
     );
