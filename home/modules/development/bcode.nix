@@ -142,6 +142,7 @@ let
   ];
 
   openAiLongContextModels = [
+    "gpt-6.3-astra"
     "gpt-6.2-astra"
     "gpt-6.2-sol"
     "gpt-6-astra"
@@ -256,6 +257,7 @@ let
 
       # Set reasoning default to "medium" for all GPT models
       metadata."gpt-6.2-sol".reasoning.default_effort = "medium";
+      metadata."gpt-6.3-astra".reasoning.default_effort = "medium";
       metadata."gpt-6.2-astra".reasoning.default_effort = "medium";
       metadata."gpt-6-sol".reasoning.default_effort = "medium";
       metadata."gpt-6-luna".reasoning.default_effort = "medium";
@@ -302,6 +304,7 @@ let
 
   # Only generate fast variants for models with documented Fast/priority support.
   openAiFastModels = [
+    "gpt-6.3-astra"
     "gpt-6.2-astra"
     "gpt-6.2-sol"
     "gpt-6-astra"
@@ -1074,8 +1077,8 @@ in
       astra = {
         model = lib.mkOption {
           type = lib.types.str;
-          default = "gpt-6.2-astra";
-          description = "GPT-6.2 Astra model used by bcode-astra.";
+          default = "gpt-6.3-astra";
+          description = "GPT-6.3 Astra model used by bcode-astra.";
         };
 
         authProfile = lib.mkOption {

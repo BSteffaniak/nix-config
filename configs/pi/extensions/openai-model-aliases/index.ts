@@ -28,6 +28,7 @@ function selectedFastAlias(ctx: ContextLike): boolean {
     return (
         model?.provider === "openai-codex" &&
         (model.id === "gpt-6-astra" ||
+            model.id === "gpt-6.3-astra" ||
             (model.id === "gpt-5.5" && model.name === "gpt-5.5-fast"))
     );
 }
