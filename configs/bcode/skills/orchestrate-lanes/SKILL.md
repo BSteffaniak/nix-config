@@ -53,6 +53,14 @@ start the next wave instead of ending. Items that only a human can judge
 (visual taste, feel, playtesting) do not end the turn while engineering items
 remain; list them once and keep building.
 
+Turn the ledger into a **ready queue** before the first delegation: split
+every actionable item into lane-sized tasks (one owner, a concrete outcome,
+an acceptance check), note dependencies, and pick a target concurrency from
+`max_active_children`, disk, and how much independent work exists. Broad
+areas ("building variety", "multimodal routing") are not tasks; split them
+until each one names what changes and how it is checked. The queue, not the
+current batch, is what you schedule from.
+
 Follow the [user override contract](../_shared/user-overrides.md) and
 [non-interactive Git rules](../_shared/non-interactive-git.md). Implementation
 requests authorize in-scope edits, delegation, feedback, and relevant
@@ -227,6 +235,12 @@ How:
 Resources: each worktree has its own build directory unless the repository
 configures a shared one; budget disk space and concurrent heavy builds, and
 serialize full-workspace validation. A full disk is a defect to explain.
+Check free space (`df -h .`) before fanning out. A build directory shared
+across worktrees can run another worktree's stale test binary, so give each
+lane its own `CARGO_TARGET_DIR` (or equivalent) when space allows. When disk
+caps the width, say so once, name the stale build directories that could be
+cleared (ask before deleting anything that isn't yours), and keep the queue
+moving at the width that fits.
 
 ## Nest leads for large work
 
@@ -255,6 +269,14 @@ integration, and broad validation into lanes. If context is tight or
 compaction is reported blocked, tell the user once with the exact system
 message, then keep coordinating through more and smaller delegations rather
 than collapsing to one child.
+
+Never run long builds, test matrices, or acceptance in your own foreground
+while lanes could be running. A foreground hour of `cargo test` with zero
+children is an hour of lost parallelism. Delegate integrated validation to a
+validation lane (its own worktree at the integrated commit), or detach the
+command (`setsid -f … >log 2>&1`) and check its log between waits. Meanwhile,
+start the next ready lanes from the integrated commit. A validation failure
+becomes a new lane, not a reason to stop the others.
 
 ## Observe, act, and integrate
 
@@ -292,10 +314,20 @@ is going wrong, `harness.interrupt` it, confirm it is `interrupted` with
 `harness.wait`, then `harness.continue` with the correction. Do not queue
 duplicate corrections or competing turns.
 
-Keep the pipeline full: when a lane settles, integrate it and start the next
-ready lane before waiting again, instead of waiting for a whole wave. Review
-the acceptance scenario and current source before delegating another
-wave. Prioritize safety, blocked dependencies, concrete unmet outcomes, and
+Keep the pipeline full. Schedule continuously, not in waves:
+
+- Each time `harness.wait` returns a child, handle it (review, integrate,
+  correct, or reassign), then delegate from the ready queue until the
+  target concurrency is reached again, and only then wait.
+- Never `wait` with `until: "all"` on a draining batch while the queue has
+  ready work, and never wait on one lane alone with work queued. A wait
+  whose `pipeline` note says few lanes are working is a cue to delegate.
+- When the queue runs dry while requested outcomes remain, refill it from
+  the ledger (split remaining items, turn findings and failures into
+  tasks) before waiting again.
+
+Review the acceptance scenario and current source before delegating dependent
+work. Prioritize safety, blocked dependencies, concrete unmet outcomes, and
 integration; do not invent generic polish to keep workers busy. Distinguish:
 
 - **Observed failure:** the attempted behavior failed, with reproduction evidence.

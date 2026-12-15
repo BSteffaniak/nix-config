@@ -30,6 +30,9 @@ changes, not the last assignments or a green test suite.
   or only planned (written into a plan or closeout document but not built)?
   If it is actionable, continue it now; a plan is not completion, and a
   passing validation matrix proves only what was built.
+- Is the ready queue empty because its items were delivered, or only because
+  it was never refilled? Split any remaining ledger item into lanes and
+  delegate them before considering a stop.
 - Are all lane worktrees integrated or deliberately removed, and is any
   leftover worktree reported with its reason?
 - Is useful authorized work still actionable? Continue it. Review the acceptance
