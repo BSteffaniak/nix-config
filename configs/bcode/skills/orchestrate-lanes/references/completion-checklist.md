@@ -22,6 +22,11 @@ changes, not the last assignments or a green test suite.
   commands, queued turns, and ownership transfers? Reconcile against
   `harness.context` so no child is missed. Interrupt requests, `settled` status,
   and worker reports alone do not establish acceptance.
+- Walk the outcome ledger item by item. Is any item not started, in progress,
+  or only planned (written into a plan or closeout document but not built)?
+  If it is actionable, continue it now; a plan is not completion.
+- Are all lane worktrees integrated or deliberately removed, and is any
+  leftover worktree reported with its reason?
 - Is useful authorized work still actionable? Continue it. Review the acceptance
   scenario before adding workers; do not create generic polish work or silently
   narrow the goal to match what was delivered.

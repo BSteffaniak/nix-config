@@ -1,6 +1,6 @@
 ---
 name: orchestrate-lanes
-description: Coordinate parallel Bcode child sessions in one shared checkout with exclusive write ownership, using Bcode's native delegation tools. Inspect progress, integrate useful work, and verify requested outcomes rather than merely dispatching workers.
+description: Coordinate parallel Bcode child sessions with exclusive write ownership, in the shared checkout or in per-lane worktrees, nesting leads where useful, using Bcode's native delegation and worktree tools. Inspect progress, integrate useful work, and verify requested outcomes rather than merely dispatching workers.
 disable-model-invocation: true
 ---
 
@@ -20,6 +20,31 @@ when the requested outcomes are delivered, the user must decide or act, or a
 concrete external blocker leaves no other authorized work. You are the
 coordinator: never report verification, reruns, or settlement as pending on
 "the coordinator" or on the user when you can do them yourself.
+
+These are not reasons to end a turn:
+
+- Knowing what remains. An "honest scope assessment" listing unfinished work
+  is a work queue: delegate it.
+- Having written a plan, lane table, status register, or closeout document.
+  When the user asked for implementation, a plan document is not a
+  deliverable; execute it in the same turn.
+- A wave finishing, tests passing, or a commit landing.
+- Context pressure. Delegate more, keep results terse, and continue; see
+  "Keep the coordinator light".
+
+Read requests in the context of the conversation. Mid-implementation,
+"plan out how to get this to 100% completion" or "plan the lanes to finish
+this" means plan *and* execute, unless the user explicitly says not to start.
+Words like "do all of it", "don't stop", or "to completion" authorize
+continuous execution until every requested outcome is delivered or blocked.
+If a decision is genuinely the user's, ask it with the question tool and keep
+working on everything it doesn't gate; never end the turn as a way of asking.
+
+Keep an explicit ledger of the user's requested outcomes (original plus every
+refinement) with each one's state: delivered with evidence, in progress
+(child IDs), blocked (exact blocker), or not started. Before ending a turn,
+walk the ledger: if any item is not started or in progress and actionable,
+continue instead of ending.
 
 Follow the [user override contract](../_shared/user-overrides.md) and
 [non-interactive Git rules](../_shared/non-interactive-git.md). Implementation
@@ -99,7 +124,8 @@ user.
   `harness.context` before delegating the rest of the wave. Discovery is not
   permission to change providers or spend.
 - `cwd`: absolute working directory, default this session's workspace. Set
-  `worktree: true` only for an existing registered worktree of this repository.
+  `worktree: true` when `cwd` is a registered worktree of this repository,
+  such as one you just made with `worktree.create`.
 - `permissions`: `inherit` (default) never exceeds this session's permissions,
   but a coordinator running in bypass passes bypass on to its children. Worker
   bypass needs the user's authorization: when this session is in bypass and the
@@ -113,8 +139,14 @@ Each `harness.delegate` call creates a new child. After an error, especially
 `native_delegation_outcome_unknown`, inspect `harness.context` for a child that
 was already created before delegating again. Respect the reported limits
 (active children per parent, nesting depth). Workers on the default build
-profile can call `harness.delegate` themselves; lane assignments forbid it
-unless you explicitly grant it.
+profile can call `harness.delegate` themselves. Grant delegation per lane with
+an explicit budget (see "Nest leads for large work"); lanes without a grant
+must not delegate.
+
+Worktree tools: `worktree.create` (`name`, optional `branch`/`new_branch`,
+`base_ref`, `no_setup`) creates a Bcode-managed Git worktree and returns its
+path; `worktree.list` shows existing ones; `worktree.remove` deletes one.
+They run through the normal permission model.
 
 ## Divide ownership, not just tasks
 
@@ -124,9 +156,9 @@ exclusions, interface dependencies, and validation/resource allowance. The child
 does not see this conversation. The [lane prompt aid](references/lane-contract.md)
 can help; it is not a form to fill out.
 
-Work in the current checkout. Do not create worktrees unless the user asks or
-the repository requires it. Default to one active writer per file, including
-the coordinator. Resolve
+Choose isolation per lane (see "Choose shared checkout or worktrees").
+Default to one active writer per file in any one checkout, including the
+coordinator. Resolve
 overlapping directory grants, symlink targets, generated outputs, and rename or
 delete targets. Reserve central wiring, manifests, and lockfiles for a named
 owner. Reads may overlap; read-only review is useful when writes cannot safely
@@ -148,6 +180,75 @@ Revise lanes as evidence changes. Transfer ownership only after inspecting the
 handoff and confirming the old writer's turn has settled and its commands have
 stopped. An interrupt request or a worker's "done" is not settlement.
 
+## Choose shared checkout or worktrees
+
+Pick isolation from the work's shape and the user's stated priorities, not
+habit. Neither is always right.
+
+Use the **shared checkout** when lanes are few (about three or fewer
+concurrent writers), their write sets are clearly disjoint, they share no hot
+files (central wiring, `mod.rs`/`lib.rs` registries, manifests, lockfiles,
+fixtures), and integration is trivial.
+
+Use **one worktree per lane or workstream** when any of these hold:
+
+- the user asks for maximum throughput, "as much as possible", or a swarm;
+- more than about three writers would be active at once;
+- lanes must touch the same hot files or interfaces;
+- lanes need their own builds, test runs, or acceptance environments without
+  stepping on each other;
+- a lane is exploratory and may be discarded.
+
+How:
+
+1. `worktree.create` with a lane-specific `name` (and `new_branch` when the
+   repository wants named branches). Base it on the current integrated
+   commit; commit or stash nothing on the user's behalf to make this work
+   unless commits are authorized.
+2. `harness.delegate` with `cwd` set to the returned absolute path and
+   `worktree: true`. Tell the lane its worktree path, branch, and that it may
+   commit there if the user authorized commits.
+3. Integrate by merging or cherry-picking lane branches into the main
+   checkout in dependency order, resolving conflicts yourself (or in a
+   dedicated integration lane), then validate the integrated tree. Lane
+   validation in a worktree is evidence for that lane only.
+4. Rebase or recreate long-running lane worktrees on the new integrated
+   commit after each integration so later work starts from current source.
+5. `worktree.remove` once a lane is integrated or abandoned and its turn has
+   settled. Report any worktree you leave behind and why.
+
+Resources: each worktree has its own build directory unless the repository
+configures a shared one; budget disk space and concurrent heavy builds, and
+serialize full-workspace validation. A full disk is a defect to explain.
+
+## Nest leads for large work
+
+Size concurrency to the work and the reported limits (`max_active_children`
+in `harness.context` is per parent), not to a habitual handful. When a plan
+has more independent lanes than one coordinator can review well, add a level:
+
+- The root delegates **workstream leads**, each owning a worktree, a slice
+  of the outcome ledger, and an explicit delegation budget (for example "up
+  to 6 workers, depth 1 below you"). Leads use this skill themselves.
+- Leads run file-disjoint workers inside their worktree and integrate them
+  there, then hand the root a branch plus evidence.
+- The root integrates lead branches, runs cross-workstream acceptance, and
+  keeps the ledger.
+
+Avoid the single "integration lead owns the whole checkout" pattern for large
+scopes: it serializes everything behind one child. Prefer several leads in
+parallel. Workers without a delegation grant must not delegate.
+
+## Keep the coordinator light
+
+The coordinator's context is the scarcest resource in a long orchestration.
+Read worker handoffs, not full transcripts; ask lanes for terse, structured
+final messages; inspect source with focused reads; push investigation,
+integration, and broad validation into lanes. If context is tight or
+compaction is reported blocked, tell the user once with the exact system
+message, then keep coordinating through more and smaller delegations rather
+than collapsing to one child.
+
 ## Observe, act, and integrate
 
 Workers end each turn with their handoff as the final message; that is the
@@ -165,7 +266,11 @@ others. Read the statuses precisely:
   the user which lane is asking and what, and keep working on other lanes.
 - `settled`: idle, not accepted. Review `latest_result` and the actual source.
 - `failed` or `interrupted`: the last turn did not finish normally. Inspect
-  before deciding to continue, reassign, or stop.
+  before deciding to continue, reassign, or stop. A transient provider or
+  credential failure (for example "account credentials are unavailable")
+  usually warrants inspecting what landed and `harness.continue` on the same
+  child; if it repeats, report it once and reassign the lane rather than
+  silently absorbing all its work into the coordinator.
 - `unknown`: not running and no recorded outcome. Inspect; do not treat it as
   done. `harness.wait` keeps waiting on it until the timeout.
 - A wait that returns `timed_out` proves nothing about settlement.
@@ -180,7 +285,9 @@ is going wrong, `harness.interrupt` it, confirm it is `interrupted` with
 `harness.wait`, then `harness.continue` with the correction. Do not queue
 duplicate corrections or competing turns.
 
-Review the acceptance scenario and current source before delegating another
+Keep the pipeline full: when a lane settles, integrate it and start the next
+ready lane before waiting again, instead of waiting for a whole wave. Review
+the acceptance scenario and current source before delegating another
 wave. Prioritize safety, blocked dependencies, concrete unmet outcomes, and
 integration; do not invent generic polish to keep workers busy. Distinguish:
 

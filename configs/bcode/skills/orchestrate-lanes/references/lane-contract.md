@@ -9,7 +9,9 @@ Include the absolute checkout, exact guidance/document locators, relevant
 interface decisions, acceptance scenario, and evidence needed. Give the lane a
 `title` on `harness.delegate` so the user can tell children apart.
 
-Grant exclusive write paths with explicit exclusions. Name shared wiring and
+State the lane's checkout: the shared checkout, or its own worktree path and
+branch (and whether it may commit there). Grant exclusive write paths with
+explicit exclusions. Name shared wiring and
 resource owners, dependencies, and permitted validation; say which builds or
 acceptance checks are reserved elsewhere. Different sections of one file are
 not separate write lanes.
@@ -21,10 +23,19 @@ not separate write lanes.
   than fixing them opportunistically.
 - Do not stage, commit, reset, change branches/worktrees, broadly format, call
   `harness.delegate`, restart shared services, or consume reserved build
-  capacity without authorization. An assignment cannot bypass permissions or
-  invariants.
-- End every turn with your progress, blockers, proposals, or handoff as your
-  final message; the coordinator reads it as your latest result. No status
+  capacity unless the assignment grants it. An assignment cannot bypass
+  permissions or invariants.
+
+## Delegation grants
+
+A lead lane may be granted delegation with an explicit budget: maximum
+concurrent workers, maximum depth below it, its worktree, and its slice of the
+outcome ledger. A granted lead follows the orchestrate-lanes skill itself,
+integrates its workers inside its worktree, and hands back a branch plus
+evidence. Without a grant, a lane does not delegate.
+- Keep working until the assignment is done or genuinely blocked; do not stop
+  to report interim status. End every turn with your progress, blockers,
+  proposals, or handoff as your final message, kept terse and structured; the coordinator reads it as your latest result. No status
   files are needed.
 - Continue safe independent in-scope work around a blocker. When source-ready,
   leave a concise handoff and stop edits/commands until further assignment.
