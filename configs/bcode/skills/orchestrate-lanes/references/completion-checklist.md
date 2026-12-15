@@ -22,9 +22,14 @@ changes, not the last assignments or a green test suite.
   commands, queued turns, and ownership transfers? Reconcile against
   `harness.context` so no child is missed. Interrupt requests, `settled` status,
   and worker reports alone do not establish acceptance.
+- Re-read the user's latest request verbatim. Does the ledger cover every
+  outcome in it, including follow-on clauses ("then continue with the rest
+  of the plan")? Reconcile the ledger against every plan, lane, and closeout
+  document the project has, not only the one you were last working from.
 - Walk the outcome ledger item by item. Is any item not started, in progress,
   or only planned (written into a plan or closeout document but not built)?
-  If it is actionable, continue it now; a plan is not completion.
+  If it is actionable, continue it now; a plan is not completion, and a
+  passing validation matrix proves only what was built.
 - Are all lane worktrees integrated or deliberately removed, and is any
   leftover worktree reported with its reason?
 - Is useful authorized work still actionable? Continue it. Review the acceptance

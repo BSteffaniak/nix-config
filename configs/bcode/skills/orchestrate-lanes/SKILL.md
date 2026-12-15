@@ -42,9 +42,16 @@ working on everything it doesn't gate; never end the turn as a way of asking.
 
 Keep an explicit ledger of the user's requested outcomes (original plus every
 refinement) with each one's state: delivered with evidence, in progress
-(child IDs), blocked (exact blocker), or not started. Before ending a turn,
+(child IDs), blocked (exact blocker), or not started. Build it from the
+user's words, not from one plan document: "finish X, then continue with the
+rest of what we planned" puts X *and* every remaining planned outcome (from
+every plan, lane, and closeout document in the project) on the ledger. A
+finished phase, closeout, or document is one ledger item, never the whole
+request. Before ending a turn, re-read the user's latest request verbatim and
 walk the ledger: if any item is not started or in progress and actionable,
-continue instead of ending.
+start the next wave instead of ending. Items that only a human can judge
+(visual taste, feel, playtesting) do not end the turn while engineering items
+remain; list them once and keep building.
 
 Follow the [user override contract](../_shared/user-overrides.md) and
 [non-interactive Git rules](../_shared/non-interactive-git.md). Implementation
