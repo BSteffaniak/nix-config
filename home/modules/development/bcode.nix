@@ -14,14 +14,9 @@ let
   tomlFormat = pkgs.formats.toml { };
 
   permissionsDir = ../../../configs/agents/permissions;
-  skillsDir = ../../../configs/agents/skills;
-  # Bcode gets the shared skills plus Bcode-only skills (which may use ../_shared).
-  bcodeSkills = pkgs.symlinkJoin {
-    name = "bcode-skills";
-    paths = [
-      skillsDir
-      ../../../configs/bcode/skills
-    ];
+  bcodeSkills = import ../../lib/bcode-skills.nix { inherit lib pkgs; } {
+    shared = ../../../configs/agents/skills;
+    native = ../../../configs/bcode/skills;
   };
 
   bcodeBasePermissionConfig = {

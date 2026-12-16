@@ -1,5 +1,8 @@
 # User Override Contract
 
+Use [agent capabilities](agent-capabilities.md) to translate tool examples to
+the active runtime without changing permission boundaries.
+
 Skill workflows describe the default way to perform a task. They do not become
 irrevocable instructions merely because an agent read or began following them.
 
