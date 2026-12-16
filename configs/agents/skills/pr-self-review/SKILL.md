@@ -24,46 +24,24 @@ to GitHub.
 
 ### 1. Determine PR context
 
-Resolve the target PR and review depth.
+Follow the [GitHub target contract](../_shared/github-target.md) for URL, number
+and branch discovery, the mandatory PR snapshot and every subsequent read or
+mutation. Pin both SHAs and the actual fork. Use verified local objects or
+SHA-qualified remote contents, never ambient worktree files. Recheck the
+snapshot after evidence collection and immediately before each mutation.
 
-- If the user provides a PR URL, parse `owner/repo` and PR number from `github.com/{owner}/{repo}/pull/{number}`.
-- If the user provides a PR number only, resolve repository from current directory:
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh repo view --json nameWithOwner --jq .nameWithOwner
-  ```
-- If the user provides neither, auto-detect from the current branch:
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view --json number,url,title,headRefName,baseRefName
-  ```
+Never clone.
 
 Parse depth:
 
 - `--quick` or "quick self-review" -> quick mode (diff and immediate context)
 - `--deep` or no flag -> deep mode (default, full context)
 
-Determine local vs remote context:
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null
-```
-
-- If current repo matches the PR repo, use `local` context and read files from the checkout.
-- If it does not match, use `remote` context and read files via GitHub API.
-
-If no PR can be resolved, stop and clearly report what is missing.
-
 ### 2. Gather PR data
 
-Collect all inputs needed for a full self-review.
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view {number} -R {owner}/{repo} --json number,url,title,body,author,headRefName,baseRefName,headRefOid,additions,deletions,changedFiles
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr diff {number} -R {owner}/{repo}
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr diff {number} -R {owner}/{repo} --name-only
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view {number} -R {owner}/{repo} --json commits
-```
-
-Review all commits in scope, not only the latest commit.
+Use the [pinned PR commands](../_shared/github-target.md#pin-a-pull-request)
+for the diff, complete changed-file list and commit history. Check for drift
+and truncation before relying on them.
 
 ### 3. Read changed code with context
 
@@ -72,13 +50,7 @@ For each changed file:
 - Quick mode: review diff hunks and about 10-15 lines around each hunk.
 - Deep mode: read full changed files (or relevant sections for very large files), then read key imports/types and one-hop related callers/callees where needed.
 
-Context source rules:
-
-- `local`: read files directly from local checkout.
-- `remote`: read files via GitHub API; do not clone:
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api "repos/{owner}/{repo}/contents/{path}?ref={headRefName}" --jq '.content' | base64 -d
-  ```
+Apply the pinned read rules in Step 1, including to related files.
 
 ### 4. Identify findings
 

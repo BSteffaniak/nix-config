@@ -34,6 +34,12 @@ product decision that cannot be established from repository evidence.
 
 ### 1. Establish scope
 
+Apply the [GitHub target contract](../_shared/github-target.md) to each PR,
+including independent discussion pagination and nested replies. Stop on
+cross-repository stacks. Pin the remote pre-change tips separately from
+intentional local rewrites; refresh snapshots after each confirmed push.
+Use [private temporary resources](../_shared/temporary-resources.md) for scratch data.
+
 1. Confirm the current directory is a Git worktree and record:
    - repository owner/name
    - current branch and worktree root
@@ -138,13 +144,13 @@ For either operation:
 2. Rebase each affected descendant onto its newly rewritten parent, proceeding base-to-tip.
 3. Resolve conflicts by preserving the parent fix and the descendant's owned delta. Never use blanket ours/theirs without inspecting the resulting workflow or code.
 4. After each conflict resolution, verify load-bearing lines from both sides still exist.
-5. Push rewritten branches only with `--force-with-lease`.
+5. Push rewritten branches only with an explicit `--force-with-lease=refs/heads/<branch>:<recorded-remote-oid>`; stop on unexpected movement, never refresh the lease to bypass rejection.
 6. Verify:
    - the recorded default/base tip is ancestor of the first PR; record newer remote base drift for the next idle freshness pass rather than folding it into a higher-priority fix
    - each PR branch is ancestor of the next
    - PR base/head relationships remain correct
    - no unmerged paths exist
-   - `git diff --check` passes across the assembled stack
+   - `git --no-pager diff --check` passes across the assembled stack
    - the worktree is clean
 
 ### 8. Repeat until stable

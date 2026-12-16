@@ -24,45 +24,15 @@ approval before anything is posted.
 
 ### 1. Determine working context
 
-Determine whether the current working directory is a local checkout of the PR's
-repository. This step performs **detection only** — do not clone anything.
-This skill never needs a local clone.
+Follow the [GitHub target contract](../_shared/github-target.md) for URL, number
+and branch discovery, the mandatory PR snapshot and every subsequent read or
+mutation. Pin both SHAs and the actual fork. Use verified local objects or
+SHA-qualified remote contents, never ambient worktree files. Recheck the
+snapshot after evidence collection and immediately before each mutation.
 
-- If the user provides a PR URL, parse `owner/repo` and `number` from the URL pattern `github.com/{owner}/{repo}/pull/{number}`.
-- If the user provides a PR number (no URL), the current directory **must** be the target repo — run `gh repo view --json nameWithOwner --jq .nameWithOwner` to extract `owner/repo`.
-- If neither is provided, auto-detect from the current branch:
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view --json number,url,title,headRefName,baseRefName
-  ```
-
-After identifying the PR, determine whether the current directory is a checkout
-of the target repo:
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null
-```
-
-Compare the result (case-insensitive) against the `owner/repo` extracted from
-the PR. Record the result as one of:
-
-- **`local`** — CWD is a checkout of the target repo. Use local file reads for code context.
-- **`remote`** — CWD is not the target repo. Use the GitHub API for all file reads.
-
-If the context is `remote`, also extract the PR's `headRefName` and
-`baseRefName` for use in API-based file reads.
-
-**Do not cd into a different directory to switch modes.** If the CWD isn't a
-checkout of the target repo but a sibling/subdirectory is (e.g., CWD is
-`~/GitHub` and `~/GitHub/repo-name` exists as a checkout), stay in `remote` mode
-and use the API. The user invoked this skill from the directory they wanted;
-respect that.
-
-If you genuinely need a local checkout (e.g. the GitHub API is missing some
-context, or grep across the entire tree is needed), clone into `/tmp` only.
-Never use any other non-temp directory, and never modify a checkout that already
-exists elsewhere on disk.
-
-If no PR is found, inform the user and stop.
+Do not clone or switch directories. Follow [temporary resources](../_shared/temporary-resources.md). Bind `RUN_DIR`
+to the verified private directory for this run; carry its exact absolute path
+across calls and stop if allocation or ownership checks fail.
 
 #### Parse review depth
 
@@ -73,65 +43,13 @@ Check the user's invocation for a depth flag:
 
 ### 2. Fetch PR data
 
-Gather all the information needed to perform the review.
+Use the [pinned PR commands](../_shared/github-target.md#pin-a-pull-request)
+for the diff, complete changed-file list and commit history. Check for drift
+and truncation before relying on them.
 
-#### PR metadata
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view {number} -R {owner}/{repo} --json number,url,title,body,author,headRefName,baseRefName,headRefOid,additions,deletions,changedFiles
-```
-
-Store the `headRefOid` (HEAD commit SHA) — this is needed for posting inline
-comments.
-
-#### PR diff
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr diff {number} -R {owner}/{repo}
-```
-
-#### Changed files list
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr diff {number} -R {owner}/{repo} --name-only
-```
-
-#### Existing reviews and comments
-
-Fetch existing reviews to avoid duplicating feedback that has already been
-given.
-
-Write the query to a file first — inline multiline `-f query='...'` strings
-can be blocked by restrictive bash permission policies, and passing the query
-via `-F query=@file` keeps the GraphQL readable in source control too:
-
-```bash
-# Use the Write tool to create /tmp/pr-review-existing.graphql with:
-#
-#   query($owner: String!, $repo: String!, $number: Int!) {
-#     repository(owner: $owner, name: $repo) {
-#       pullRequest(number: $number) {
-#         reviews(first: 100) {
-#           nodes { state body author { login } }
-#         }
-#         reviewThreads(first: 100) {
-#           nodes {
-#             id isResolved path line
-#             comments(first: 100) {
-#               nodes { body author { login } }
-#             }
-#           }
-#         }
-#       }
-#     }
-#   }
-
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api graphql \
-  -F query=@/tmp/pr-review-existing.graphql \
-  -f owner="$OWNER" -f repo="$REPO" -F number="$PR_NUMBER"
-```
-
-Paginate if needed (check `pageInfo.hasNextPage`).
+Fetch all reviews, review threads, nested replies and issue comments using
+the [discussion query and pagination loop](../_shared/github-target.md#pagination).
+Advance independent cursors including each thread's replies; deduplicate by ID.
 
 ### 3. Analyze the diff
 
@@ -140,35 +58,9 @@ The depth of analysis depends on the mode selected in Step 1.
 
 #### Reading files for context
 
-**If context is `local`:**
-
-Read files directly from the local checkout.
-
-**If context is `remote`:**
-
-Read files via the GitHub API. **Do NOT clone the repo.** This skill never
-requires a local clone.
-
-- **Read a specific file at the PR's head ref** — request raw content directly to skip base64 decoding (avoids the macOS `-D` vs GNU `-d` flag split):
-
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api -H "Accept: application/vnd.github.v3.raw" \
-    "repos/{owner}/{repo}/contents/{path}?ref={headRefName}"
-  ```
-
-- **Read a file at the base ref** (to understand what changed):
-
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api -H "Accept: application/vnd.github.v3.raw" \
-    "repos/{owner}/{repo}/contents/{path}?ref={baseRefName}"
-  ```
-
-  If you must use the JSON form (e.g., to also inspect file metadata), decode with `base64 --decode` (works on both macOS Sonoma+ and GNU coreutils) rather than the platform-specific `-d` / `-D` flags.
-
-- **Search for patterns across the repo** (for convention checking):
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api search/code -X GET -f q='{pattern}+repo:{owner}/{repo}' --jq '.items[].path'
-  ```
+Use the pinned contents and history above for files, imports and callers.
+For deleted lines use the old path and merge-base revision. Report unavailable
+context.
 
 #### Quick mode
 
@@ -475,128 +367,48 @@ Before any mutation call, run a strict preflight:
 
 If any check fails, return draft-only output with `DRAFT_ONLY_BLOCKED` and stop.
 
-First, get the PR's GraphQL node ID. Use the Write tool to create the query file
-(inline multiline `-f query='...'` strings can be blocked by restrictive bash
-permission policies):
-
-```bash
-# Use the Write tool to create /tmp/pr-review-id.graphql with:
-#
-#   query($owner: String!, $repo: String!, $number: Int!) {
-#     repository(owner: $owner, name: $repo) {
-#       pullRequest(number: $number) { id }
-#     }
-#   }
-
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api graphql \
-  -F query=@/tmp/pr-review-id.graphql \
-  -f owner="$OWNER" -f repo="$REPO" -F number="$PR_NUMBER" \
-  --jq '.data.repository.pullRequest.id'
-```
-
-Then submit the review. Use the Write tool to create the request body file
-(heredocs like `cat <<'EOF' > file EOF` are also blocked by restrictive
-permission policies, and writing the JSON to a file is necessary anyway so that
-the `comments` array passes as structured JSON, not a string):
-
-```bash
-# Use the Write tool to create /tmp/pr-review-request.json with:
-#
-#   {
-#     "query": "mutation($prId: ID!, $body: String!, $event: PullRequestReviewEvent!, $commitOID: GitObjectID!, $comments: [DraftPullRequestReviewComment!]) { addPullRequestReview(input: { pullRequestId: $prId, body: $body, event: $event, commitOID: $commitOID, comments: $comments }) { pullRequestReview { id url } } }",
-#     "variables": {
-#       "prId": "<PR_NODE_ID>",
-#       "body": "<SUMMARY_BODY>",
-#       "event": "<EVENT>",
-#       "commitOID": "<HEAD_COMMIT_SHA>",
-#       "comments": <COMMENTS_JSON>
-#     }
-#   }
-#
-# `comments` is a raw JSON array (not quoted) so it embeds as structured
-# data in the variables object. The other variables are strings and
-# should be quoted. `event` is one of `COMMENT`, `APPROVE`, or
-# `REQUEST_CHANGES`.
-
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api graphql --input /tmp/pr-review-request.json
-```
-
-Where `$EVENT` is one of `COMMENT`, `APPROVE`, or `REQUEST_CHANGES`, and
-`$COMMENTS_JSON` is a JSON array of objects:
+Use `id` from the revalidated snapshot. Serialize this template as JSON in
+`$RUN_DIR/review.json` using a JSON encoder, not string interpolation. Replace
+the example with exactly the approved review and `headRefOid`; use an empty
+threads array for a summary-only review. Events: `COMMENT`, `APPROVE`,
+`REQUEST_CHANGES`. Do not send a blank review for a replies-only selection.
 
 ```json
-[
-  {
-    "path": "src/foo.ts",
-    "position": 42,
-    "body": "`result` can be undefined if the query returns no rows, this'll throw at `.name`. needs a null check"
+{
+  "query": "mutation($input: AddPullRequestReviewInput!) { addPullRequestReview(input: $input) { pullRequestReview { id url } } }",
+  "variables": {
+    "input": {
+      "pullRequestId": "<PR_NODE_ID>",
+      "commitOID": "<HEAD_SHA>",
+      "event": "COMMENT",
+      "body": "<SUMMARY_BODY>",
+      "threads": [
+        {"path": "src/foo.ts", "line": 42, "side": "RIGHT", "body": "<COMMENT_BODY>"}
+      ]
+    }
   }
-]
+}
 ```
 
-#### Calculating diff positions
-
-The `position` field is a 1-indexed offset within the file's diff. It is NOT the
-line number in the file. To convert a target file line number to a diff
-position:
+Use exact diff paths and file line numbers, not diff positions. Verify each
+anchor against the pinned hunk before approval and again before submission:
+`RIGHT` for new/context lines, `LEFT` for removed lines using old numbering.
+Match paths exactly, including renames. Never move an approved anchor. If a
+line is absent, ambiguous or unsupported, stop and request a revised draft.
 
 ```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr diff {number} -R {owner}/{repo} | python3 -c "
-import sys, re
-
-target_file = 'PATH'  # e.g. 'src/foo.ts'
-target_lines = {42, 88}  # file line numbers to find
-
-in_file = False
-pos = 0
-new_line = 0
-
-for line in sys.stdin:
-    line = line.rstrip('\n')
-    if line.startswith('diff --git'):
-        in_file = target_file in line
-        pos = 0
-        new_line = 0
-        continue
-    if not in_file:
-        continue
-    if line.startswith('---') or line.startswith('+++'):
-        # Diff file headers (--- a/path, +++ b/path, --- /dev/null).
-        # These appear between 'diff --git' and the first '@@' hunk.
-        # They are NOT part of any hunk and must not increment pos —
-        # otherwise every position is off by 2 because both --- and +++
-        # would also match the +/- branches below.
-        continue
-    if line.startswith('@@'):
-        m = re.search(r'\+(\d+)', line)
-        if m:
-            new_line = int(m.group(1)) - 1
-        pos += 1
-        continue
-    if line.startswith('-'):
-        pos += 1
-        continue
-    if line.startswith('+') or line.startswith(' '):
-        pos += 1
-        new_line += 1
-        if new_line in target_lines:
-            print(f'pos={pos} new_line={new_line} -> {line}')
-"
+GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api graphql --input "$RUN_DIR/review.json"
 ```
 
-Run this for each file that has comments. The `pos` value is what goes in the
-`position` field.
-
-If the target line is not in the diff (not an added, removed, or context line),
-find the nearest line that IS in the diff and adjust the comment text to
-reference the correct location.
+Reject GraphQL errors or missing review ID/URL. Report replies separately
+only after verifying their individual results.
 
 After posting, confirm success and show the review URL:
 
 ```
 Review submitted: <url>
 State: <COMMENT / APPROVE / REQUEST_CHANGES>
-Comments: <N> inline comments, <M> thread replies
+Comments: <N> inline comments
 ```
 
 #### Replying to existing review threads
@@ -604,38 +416,31 @@ Comments: <N> inline comments, <M> thread replies
 When the user selects a comment that overlaps with an existing unresolved review
 thread (same file, same line, same concern), post a **thread reply** instead of
 creating a duplicate inline comment. Use the `addPullRequestReviewThreadReply`
-mutation. As with the main review submission, write the query to a file first:
+mutation. Revalidate the specific thread ID, unresolved state and approved
+text immediately before each call. Pass the exact body as a string:
 
 ```bash
-# Use the Write tool to create /tmp/pr-thread-reply.graphql with:
-#
-#   mutation($threadId: ID!, $body: String!) {
-#     addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $threadId, body: $body }) {
-#       comment { id url }
-#     }
-#   }
-
-# For multi-line bodies, write the body to its own file too and pass via -F:
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api graphql \
-  -F query=@/tmp/pr-thread-reply.graphql \
-  -f threadId="$THREAD_ID" \
-  -F body=@/tmp/reply-body.txt
-
-# For short single-line bodies, -f body="..." is fine.
+GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api graphql -f query='
+  mutation($threadId: ID!, $body: String!) {
+    addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $threadId, body: $body}) {
+      comment { id url }
+    }
+  }' -f threadId="$THREAD_ID" -f body="$REPLY_BODY"
 ```
 
 The `$THREAD_ID` comes from the `id` field on `reviewThreads` nodes fetched in
 Step 2.
 
 Thread replies are posted individually (not part of the atomic review
-submission). Post them after the main review is submitted.
+submission). Post them after a confirmed main review, or directly for
+replies-only approval.
 
 ## Rules
 
 - **Follow the [voice and tone guide](../_shared/voice-and-tone.md) for all posted text.** Every comment body and summary body that gets posted to GitHub must sound like a human wrote it. Severity tags, bracket prefixes, em-dashes, filler phrases, and fake politeness are never acceptable in posted text.
 - **Severity is internal, not posted.** Severity levels (blocking, suggestion, nit, question) are used for ordering findings and helping the user triage in the local presentation. They are never included in the comment text posted to GitHub.
-- **Read-only and remote-by-default.** This skill is read-only with respect to the user's filesystem. All code reads happen via local file reads (if the CWD is already a checkout of the target repo) or the GitHub API (if `remote`). If a local checkout is genuinely needed for something the API can't do, clone into `/tmp` only. Never use any other non-temp directory, and never cd into or modify a checkout that already exists elsewhere on disk.
-- **Never cd to switch into local mode.** If the working directory is not a checkout of the target repo, stay in remote mode regardless of whether a checkout exists at a sibling or subdirectory path. The `/tmp` clone escape hatch is the only allowed way to obtain local files.
+- **Read-only checkout.** Never clone, switch to another checkout or edit project files. Clean up private request files after use.
+
 - **Default to draft-only mode.** Every run starts as `draft_only` and must remain non-mutating until the Step 6 submit gate is completed.
 - **Never post without explicit user approval.** The draft review is presented in full (Step 6) and the user explicitly selects which comments to include and which review state to use before anything is submitted.
 - **Two-turn mutation barrier.** Never submit a review or post thread replies in the same turn that presents draft text. Present first, then wait for a separate explicit approval turn.

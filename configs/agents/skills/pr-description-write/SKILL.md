@@ -24,11 +24,11 @@ Follow the [Gathering Branch Changes](../_shared/pr-description-rules.md#gatheri
 
 4. Analyze the branch-only commits and diff carefully
 5. Compose the PR description following the [PR Description Format](../_shared/pr-description-rules.md#pr-description-format)
-6. Write the description to a cross-platform temp file:
+6. Allocate a fresh private output directory following [temporary resources](../_shared/temporary-resources.md). Bind its verified absolute path to `RUN_DIR`. Write only the new file below; stop on allocation failure, collision or unsafe path.
    ```bash
-   tmpfile=$(mktemp "${TMPDIR:-/tmp}/pr-description-XXXXXX.md")
+   tmpfile="${RUN_DIR:?}/pr-description.md"
    ```
-7. Display the PR description to the user and tell them the file path
+7. Display the description and verified absolute path. Retain this user-facing output for pickup; explain cleanup.
 
 ## Rules
 

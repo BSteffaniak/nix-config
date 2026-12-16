@@ -30,29 +30,11 @@ focused visual drill-downs instead of dumping the entire diff.
 
 ### 1. Resolve PR context
 
-Resolve the target PR and determine how to read code context.
-
-- If the user provides a PR URL, parse `owner/repo` and PR number from `github.com/{owner}/{repo}/pull/{number}`.
-- If the user provides a PR number only, resolve the repository from the current directory:
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh repo view --json nameWithOwner --jq .nameWithOwner
-  ```
-- If the user provides neither, auto-detect the PR for the current branch:
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view --json number,url,title,headRefName,baseRefName
-  ```
-- If no PR can be resolved, clearly report what is missing and stop.
-
-Determine local vs remote context:
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null
-```
-
-Record one of:
-
-- **`local`** — current directory is a checkout of the target repository. Use local file reads for changed files and surrounding code.
-- **`remote`** — current directory is not the target repository. Use `gh api` and `gh pr diff` for all code reads by default. Do not clone by default.
+Follow the [GitHub target contract](../_shared/github-target.md) for URL, number
+and branch discovery, the mandatory PR snapshot and every subsequent read or
+mutation. Pin both SHAs and the actual fork. Use verified local objects or
+SHA-qualified remote contents, never ambient worktree files. Recheck the
+snapshot after evidence collection and immediately before each mutation.
 
 Parse walkthrough depth from the user request:
 
@@ -67,9 +49,15 @@ cloning if the API cannot provide enough context for a selected drill-down
 section. If cloning is necessary, ask for explicit approval first and perform
 only a shallow, single-branch clone of the PR branch into a temporary directory:
 
+Follow [temporary resources](../_shared/temporary-resources.md). Bind `RUN_DIR`
+to the verified private directory for this run; carry its exact absolute path
+across calls and stop if allocation or ownership checks fail.
+Use the verified fork and branch, then require the cloned HEAD to equal the
+pinned SHA before reading. Stop on failure or drift; clean up after use.
+
 ```bash
-TMP_PARENT=$(python3 -c 'import tempfile; print(tempfile.mkdtemp(prefix="pr-walkthrough-"))')
-git --no-pager clone --depth 1 --single-branch --branch "{headRefName}" "https://github.com/{owner}/{repo}.git" "$TMP_PARENT/{repo}"
+GIT_TERMINAL_PROMPT=0 git --no-pager clone --depth 1 --single-branch --branch "$HEAD_BRANCH" "https://github.com/$HEAD_REPO.git" "$RUN_DIR/source" &&
+  test "$(git --no-pager -C "$RUN_DIR/source" rev-parse HEAD)" = "$HEAD_SHA"
 ```
 
 Never perform a full clone, never clone without a direct Question approval, and
@@ -81,72 +69,25 @@ Gather all evidence needed for the walkthrough. Prefer read-only GitHub API
 calls and local file reads. Continue with partial data if an optional source is
 unavailable, and note the omission in the overview.
 
-#### PR metadata
+Use the [pinned PR commands](../_shared/github-target.md#pin-a-pull-request)
+for the diff, complete changed-file list and commit history. Check for drift
+and truncation before relying on them.
 
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view {number} -R {owner}/{repo} --json number,url,title,body,author,headRefName,baseRefName,headRefOid,additions,deletions,changedFiles,commits,files
-```
-
-#### Diff and changed files
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr diff {number} -R {owner}/{repo}
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr diff {number} -R {owner}/{repo} --name-only
-```
-
-#### Existing reviews, review threads, and PR comments
-
-Use GraphQL so review threads, reviews, and issue-level PR comments can be
-fetched together. Paginate every connection that reports `hasNextPage: true`.
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api graphql -f query='
-  query($owner: String!, $repo: String!, $number: Int!, $threadCursor: String, $commentCursor: String, $reviewCursor: String) {
-    repository(owner: $owner, name: $repo) {
-      pullRequest(number: $number) {
-        title
-        url
-        author { login }
-        reviewThreads(first: 100, after: $threadCursor) {
-          pageInfo { hasNextPage endCursor }
-          nodes {
-            id
-            isResolved
-            isOutdated
-            path
-            line
-            startLine
-            diffSide
-            comments(first: 100) {
-              nodes { body author { login } createdAt url }
-            }
-          }
-        }
-        reviews(first: 100, after: $reviewCursor) {
-          pageInfo { hasNextPage endCursor }
-          nodes { state body author { login } submittedAt url }
-        }
-        comments(first: 100, after: $commentCursor) {
-          pageInfo { hasNextPage endCursor }
-          nodes { body author { login } createdAt url }
-        }
-      }
-    }
-  }
-' -f owner="$OWNER" -f repo="$REPO" -F number="$PR_NUMBER"
-```
+Fetch all reviews, review threads, nested replies and issue comments using
+the [discussion query and pagination loop](../_shared/github-target.md#pagination).
+Advance independent cursors including each thread's replies; deduplicate by ID.
 
 #### CI and checks
 
 ```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr checks {number} -R {owner}/{repo}
+GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr checks "$PR_NUMBER" -R "$BASE_REPO"
 ```
 
-If `gh pr checks` is unavailable or incomplete, query check suites for the head
+If `gh pr checks` is unavailable or incomplete, query check runs for the head
 SHA:
 
 ```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api repos/{owner}/{repo}/commits/{head_sha}/check-runs --jq '.check_runs[] | {name, status, conclusion, html_url}'
+GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api --paginate "repos/$BASE_REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[] | {name, status, conclusion, html_url}'
 ```
 
 #### Linked issues
@@ -156,10 +97,11 @@ Extract issue references from the PR title, body, commit messages, and comments:
 URLs. Fetch each unique issue:
 
 ```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh issue view {issue_number} -R {owner}/{repo} --json number,title,state,body,author,url,labels
+GH_PAGER=cat GH_PROMPT_DISABLED=1 gh issue view "$ISSUE_NUMBER" -R "$ISSUE_REPO" --json number,title,state,body,author,url,labels
 ```
 
-For cross-repo issue references, use the referenced `owner/repo`.
+Set `ISSUE_REPO` to the referenced repository, defaulting to `BASE_REPO` only
+for unqualified references.
 
 ### 3. Build the PR map
 

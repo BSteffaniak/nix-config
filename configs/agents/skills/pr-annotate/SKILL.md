@@ -24,36 +24,22 @@ questions and steer reviewer attention — not to narrate the diff.
 
 ### 1. Identify the PR
 
-- If the user provides a PR number or URL as an argument, use that.
-- Otherwise, auto-detect from the current branch:
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view --json number,url,title,headRefName,baseRefName,headRefOid
-  ```
-- If no PR is found for the current branch, inform the user and stop.
-- Extract `owner` and `repo` from the repo context:
-  ```bash
-  GH_PAGER=cat GH_PROMPT_DISABLED=1 gh repo view --json owner,name --jq '"\(.owner.login)/\(.name)"'
-  ```
-- Store the `headRefOid` (HEAD commit SHA) — this is needed for posting comments.
+Follow the [GitHub target contract](../_shared/github-target.md) for URL, number
+and branch discovery, the mandatory PR snapshot and every subsequent read or
+mutation. Pin both SHAs and the actual fork. Use verified local objects or
+SHA-qualified remote contents, never ambient worktree files. Recheck the
+snapshot after evidence collection and immediately before each mutation.
 
 ### 2. Fetch the diff and understand the changes
 
-#### Get the diff
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr diff $PR_NUMBER
-```
-
-#### Get changed file list and commit history
-
-```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh pr view $PR_NUMBER --json files,commits --jq '.files[].path'
-git --no-pager log $(git merge-base HEAD $BASE_BRANCH)..HEAD --oneline
-```
+Use the [pinned PR commands](../_shared/github-target.md#pin-a-pull-request)
+for the diff, complete changed-file list and commit history. Check for drift
+and truncation before relying on them.
 
 #### Read full file context
 
-For each changed file, read the actual current file contents — not just the
+For each changed file, read the pinned head contents (merge base for deletions)
+— not just the
 diff hunks. Annotations require understanding the surrounding code, not just the
 changed lines.
 
@@ -262,17 +248,21 @@ If any check fails, return draft-only output with `DRAFT_ONLY_BLOCKED` and stop.
 
 The `line` parameter must reference a line in the **right side** of the diff
 that is part of the PR's changes. Before posting, verify the target line appears
-in the diff output from Step 2. If a proposed line is not in the diff, find the
-nearest diff line in the same hunk or skip the annotation.
+in the diff output from Step 2. Check the exact path, side and entire range.
+Never move an approved
+anchor. Stop on drift and obtain fresh approval before posting changed drafts.
 
 #### Post each comment
+
+Re-fetch the PR snapshot before each POST and require the approved repository,
+PR number, headRefOid, baseRefOid and payload to still match.
 
 Use the GitHub REST API to post individual review comments:
 
 **Single-line comment:**
 
 ```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api repos/{owner}/{repo}/pulls/{number}/comments \
+GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api "repos/$BASE_REPO/pulls/$PR_NUMBER/comments" \
   -f body="$BODY" \
   -f commit_id="$HEAD_SHA" \
   -f path="$FILE_PATH" \
@@ -283,7 +273,7 @@ GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api repos/{owner}/{repo}/pulls/{number}/com
 **Multi-line comment (spanning a range):**
 
 ```bash
-GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api repos/{owner}/{repo}/pulls/{number}/comments \
+GH_PAGER=cat GH_PROMPT_DISABLED=1 gh api "repos/$BASE_REPO/pulls/$PR_NUMBER/comments" \
   -f body="$BODY" \
   -f commit_id="$HEAD_SHA" \
   -f path="$FILE_PATH" \
