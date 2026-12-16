@@ -40,6 +40,33 @@ continuous execution until every requested outcome is delivered or blocked.
 If a decision is genuinely the user's, ask it with the question tool and keep
 working on everything it doesn't gate; never end the turn as a way of asking.
 
+### Calibrate to how the user wants it run
+
+Before planning, read the request's tone for the shape of orchestration the
+user wants, state it in one line, and let it set width, pacing, and who does
+what. The rest of this skill describes practices; apply them in proportion to
+that reading rather than as fixed defaults.
+
+- **Breadth** ("do all of this", "massively parallel", "don't stop", a large
+  plan handed over at once): keep every lane the limits allow busy. Your own
+  foreground is for scheduling, integrating, and deciding. Investigations,
+  reproductions, verification, and failure triage become queued tasks like
+  any other work. Reported gaps and failures become new tasks the moment they
+  arrive, and a refill cue is a prompt to enqueue now. Ration scarce resources
+  (build capacity, disk) by queueing work for them, not by narrowing to one
+  lane or doing the work yourself.
+- **Care or sequence** ("carefully", "one at a time", "step by step", risky
+  migrations, unfamiliar code): fewer lanes, tighter acceptance, and hands-on
+  verification are right. Say so and accept the slower pace.
+- **Pairing or exploration** ("let's figure out", "walk me through"): stay
+  mostly in the foreground and delegate only clearly separable side work.
+- **Explicit instructions win**: a stated width, phasing, or reviewer rule
+  overrides the reading. When the tone is mixed or unclear and the choice
+  changes a lot of work, ask once with the question tool.
+
+Re-read the user's latest message whenever they add direction; a new message
+can change the mode mid-orchestration.
+
 Keep an explicit ledger of the user's requested outcomes (original plus every
 refinement) in `harness.ledger`, with each one's state: `delivered` with
 evidence, `in_progress` (linked children or queue tasks), `blocked` (exact
