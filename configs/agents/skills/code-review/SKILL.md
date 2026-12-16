@@ -33,31 +33,11 @@ free-form natural language that may also include optional focus areas.
 
 #### Scope resolution
 
-Parse the argument to determine the git diff command. Match against these
-patterns:
-
-| User input                           | Resolved command                                                 |
-| ------------------------------------ | ---------------------------------------------------------------- |
-| `last N commits`                     | `git diff HEAD~N...HEAD`                                         |
-| `current branch` / `this branch`     | `git diff <default-branch>...HEAD`                               |
-| `uncommitted` / `working changes`    | `git diff` (unstaged) combined with `git diff --cached` (staged) |
-| `staged`                             | `git diff --cached`                                              |
-| `unstaged`                           | `git diff`                                                       |
-| `commit <sha>`                       | `git show <sha>`                                                 |
-| `<sha1>..<sha2>` / `<sha1>...<sha2>` | `git diff <sha1>..<sha2>`                                        |
-| *(empty or ambiguous)*               | Prompt with Question tool (see below)                            |
-
-To detect the default branch for "current branch" scope:
-
-```bash
-git --no-pager symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@'
-```
-
-If that fails, fall back to checking for `main`, then `master`:
-
-```bash
-git --no-pager rev-parse --verify main 2>/dev/null && echo main || echo master
-```
+Parse the argument using the [shared Git scope rules](../_shared/git-scope.md).
+Preserve the requested scope: `last N commits`, `current branch` / `this
+branch`,
+`uncommitted` / `working changes`, `staged`, `unstaged`, `commit <sha>`,
+`A..B` or `A...B`. For empty or ambiguous input use the question below.
 
 #### Focus area extraction
 
@@ -104,28 +84,13 @@ Using the resolved scope from Step 1, collect the data needed for analysis.
 
 #### Get the diff
 
-Run the resolved git diff command from Step 1. Also gather:
-
-```bash
-# List of changed files with stats
-git --no-pager diff --stat <scope>
-
-# Full diff with function context
-git --no-pager diff -U5 <scope>
-```
-
-Use `-U5` (5 lines of context) to give enough surrounding code for meaningful
-analysis.
-
-#### Get the changed file list
-
-```bash
-git --no-pager diff --name-only <scope>
-```
+Collect stats, changed paths and five-line context patches for each selected
+comparison using the shared scope table.
 
 #### Read surrounding context
 
-For each changed file, use the Read tool to read the full file (or the relevant
+For each changed file, read the full file from the selected snapshot (or the
+relevant
 sections if the file is very large). This is critical — the diff alone is
 insufficient for understanding whether code is correct. You need to see:
 
@@ -138,12 +103,7 @@ hunk rather than the entire file.
 
 #### Gather commit messages (if scope includes commits)
 
-If the scope covers specific commits, also read the commit messages for context
-on intent:
-
-```bash
-git --no-pager log --format="%h %s%n%b" <scope>
-```
+Read the scope table's intent data, not a log of the raw diff arguments.
 
 This helps distinguish intentional behavior changes from accidental bugs.
 

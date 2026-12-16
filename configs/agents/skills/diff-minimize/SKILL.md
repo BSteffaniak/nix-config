@@ -44,25 +44,13 @@ Match against these patterns:
 | `staged`                             | Staged changes only                                                           |
 | `unstaged`                           | Unstaged changes only                                                         |
 | `last N commits`                     | Diff `HEAD~N...HEAD`                                                          |
-| `commit <sha>`                       | Inspect the single commit with `git show`                                     |
+| `commit <sha>`                       | Inspect the single commit with `git --no-pager show`                          |
 | `<sha1>..<sha2>` / `<sha1>...<sha2>` | Diff the explicit range                                                       |
 | branch name                          | Diff that branch against the default branch, unless another base is specified |
 | empty or ambiguous                   | Ask the user which scope to analyze                                           |
 
-To detect the default branch:
-
-```bash
-git --no-pager symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null
-```
-
-If that fails, check common branch names:
-
-```bash
-git --no-pager rev-parse --verify origin/main 2>/dev/null
-git --no-pager rev-parse --verify origin/master 2>/dev/null
-git --no-pager rev-parse --verify main 2>/dev/null
-git --no-pager rev-parse --verify master 2>/dev/null
-```
+Follow the [shared Git scope rules](../_shared/git-scope.md) for default refs,
+comparison semantics, snapshot reads and pre-edit checks.
 
 #### PR scope
 
@@ -116,14 +104,8 @@ before suggesting any simplification.
 
 #### Diff data
 
-For git scopes, gather:
-
-```bash
-git --no-pager status --short
-git --no-pager diff --stat <scope>
-git --no-pager diff --name-only <scope>
-git --no-pager diff -U5 <scope>
-```
+For local scopes, run `git --no-pager status --short`, then collect stats,
+paths and five-line context patches using the shared scope table.
 
 For staged changes:
 
@@ -145,11 +127,7 @@ For combined uncommitted changes, gather both staged and unstaged diffs.
 
 #### Intent data
 
-If the scope includes commits, read commit messages:
-
-```bash
-git --no-pager log --format="%h %s%n%b" <scope>
-```
+Read the shared table's intent data for commit scopes.
 
 If the scope is a PR, read the PR title, body, base branch, head branch, commit
 list, and changed files:
@@ -163,7 +141,9 @@ implementation complexity.
 
 #### Changed file context
 
-For every changed file, read enough of the current file to understand:
+Use the reviewed snapshot for all searches below (`--cached` for index grep,
+verified tree ID after the pattern for historical grep). For every changed
+file, read enough of that snapshot to understand:
 
 - imports and exported APIs
 - state ownership

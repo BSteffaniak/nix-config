@@ -1,6 +1,6 @@
 ---
 name: commit-message-staged-write
-description: Generate a commit message from staged changes only and write it so it's pre-filled when you run `git commit`.
+description: Generate a commit message from staged changes only and write it for plain commits with the configured prepare-commit-msg hook.
 allowed-tools: Bash(git:*)
 disable-model-invocation: true
 ---
@@ -22,10 +22,14 @@ Follow the [non-interactive Git and GitHub command rules](../_shared/non-interac
 ## Purpose
 
 Generate a commit message from currently staged changes ONLY, and write it to
-the repo so it's automatically pre-filled for `git commit` via the
+the repo for a plain `git --no-pager commit` via the
 `prepare-commit-msg` hook reading `PREPARED_MSG`.
 
 Do not consider unstaged changes.
+
+This requires the configured hook and an empty message source. Explicit
+messages, templates, merges and amendments can bypass the file. Report the
+write, not guaranteed consumption.
 
 ## Steps
 

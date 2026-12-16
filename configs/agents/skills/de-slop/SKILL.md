@@ -121,7 +121,7 @@ Useful commands:
 git --no-pager ls-files | wc -l
 
 # List common manifests and configs
-git --no-pager ls-files | rg '(^|/)(package.json|Cargo.toml|go.mod|pyproject.toml|requirements.txt|flake.nix|Makefile|justfile|Dockerfile|docker-compose.yml|tsconfig.json|vite.config\.|next.config\.)$'
+git --no-pager ls-files | rg '(^|/)(package.json|Cargo.toml|go.mod|pyproject.toml|requirements.txt|flake.nix|Makefile|justfile|Dockerfile|docker-compose.yml|tsconfig.json|(vite|next)\.config\.[^/]+)$'
 
 # List documentation files
 git --no-pager ls-files | rg '(^|/)(README|CHANGELOG|CONTRIBUTING|ARCHITECTURE|docs/|.*\.md$)'

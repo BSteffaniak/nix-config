@@ -9,9 +9,15 @@ if ! git_dir=$(git --no-pager rev-parse --git-dir 2>/dev/null); then
 	exit 2
 fi
 
-if git --no-pager diff --cached --quiet; then
+if git --no-pager diff --cached --quiet --no-ext-diff; then
 	printf 'error: no staged changes\n' >&2
 	exit 3
+else
+	status=$?
+	if [ "$status" -ne 1 ]; then
+		printf 'error: staged diff failed (status %s)\n' "$status" >&2
+		exit "$status"
+	fi
 fi
 
 printf '%s\n' '--- GIT DIRECTORY ---'

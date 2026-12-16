@@ -1,6 +1,6 @@
 ---
 name: commit-message-bcode-git-write
-description: Generate a git commit message and write it so it's pre-filled when you press `c` in bcode-git.
+description: Generate a git commit message and write it as a draft for bcode-git's commit panel.
 allowed-tools: Bash(git:*)
 disable-model-invocation: true
 ---
@@ -22,8 +22,12 @@ Follow the [non-interactive Git and GitHub command rules](../_shared/non-interac
 ## Purpose
 
 Generate a commit message for the current staged or unstaged changes, and write
-it to the repo so it's automatically pre-filled for bcode-git's commit panel via
+it to the repo as a draft for bcode-git's commit panel via
 `BCODE_GIT_COMMIT_MSG`.
+
+Prefill uses the first available configured source. A nonblank environment
+message takes precedence over the draft by default. Report only the file write;
+do not inspect or change the environment or Git UI settings.
 
 ## Steps
 

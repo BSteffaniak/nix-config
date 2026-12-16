@@ -224,11 +224,17 @@ Produce a usage summary per dependency:
 
 For each dependency, determine:
 
-- **Transitive dependency count** — How many additional deps does this pull in?
-  - Rust: `cargo tree -p <dep> --depth 1 | wc -l`
-  - Node: `npm ls <dep> --all 2>/dev/null | wc -l` (or check `node_modules/<dep>/node_modules/`)
-  - Go: `go mod graph | rg <dep> | wc -l`
-  - Python: `pip show <dep>` and check `Requires` field
+- **Transitive footprint** — Traverse resolved outgoing edges from the candidate
+  in the existing local dependency graph. Count distinct reachable package IDs
+  (including version/source), excluding the candidate. Track visited IDs to
+  handle cycles and shared dependencies. State target, feature and dev scopes.
+  - Rust: use `cargo metadata --offline --locked --format-version 1` resolve nodes.
+  - Node: follow resolved lockfile edges, accounting for hoisting and workspaces.
+  - Go: follow directed module-version edges in locally available graph data.
+  - Python: follow resolved requirements with active markers and extras.
+  - Report unknown if resolution is incomplete. Do not count output lines or
+    equate reachability with savings: dependencies still reachable from other
+    roots after removing the selected edge are not removed.
 
 - **Is this a core dependency?** — Does it implement or enable functionality that is central to what the project does? A dependency is "core" if removing it would fundamentally change how the project works, not just how it's built. Core dependencies are the highest-priority candidates for ownership.
 

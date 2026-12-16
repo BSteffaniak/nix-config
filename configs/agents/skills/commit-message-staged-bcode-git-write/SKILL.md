@@ -22,12 +22,16 @@ Follow the [non-interactive Git and GitHub command rules](../_shared/non-interac
 ## Purpose
 
 Generate a commit message from currently staged changes only and write it to
-`BCODE_GIT_COMMIT_MSG` so bcode-git pre-fills its commit panel.
+`BCODE_GIT_COMMIT_MSG` for possible commit panel prefill.
 
 Optimize for a fast, single-turn workflow. In the normal case, gather all Git
 context with the bundled script in one tool call, generate the message, and
 write it in one more tool call. Do not ask questions or perform separate
 inspection calls unless the gathered context is genuinely insufficient.
+
+Prefill uses the first available configured source. A nonblank environment
+message takes precedence over the draft by default. Report only the file write;
+do not inspect or change the environment or Git UI settings.
 
 ## Steps
 
@@ -48,7 +52,8 @@ The script verifies that staged changes exist and prints:
 - The staged diff stat
 - The complete staged diff
 
-If it reports that nothing is staged, tell the user and stop. Never fall back
+On any nonzero exit, report the diagnostic and stop without writing. Never fall
+back
 to unstaged changes.
 
 ### 2. Generate the message
