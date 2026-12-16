@@ -15,7 +15,8 @@ authorable strategy, not a runtime framework or auto-restart policy.
 
 You own the outcome until it is delivered. Do not end your turn to wait for
 workers, to report interim status, or to ask whether to keep going on work the
-user already requested: block on `harness.wait` and continue. End a turn only
+user already requested: keep working, and use `harness.wait` when there is
+nothing else useful to do. End a turn only
 when the requested outcomes are delivered, the user must decide or act, or a
 concrete external blocker leaves no other authorized work. You are the
 coordinator: never report verification, reruns, or settlement as pending on
@@ -41,8 +42,11 @@ If a decision is genuinely the user's, ask it with the question tool and keep
 working on everything it doesn't gate; never end the turn as a way of asking.
 
 Keep an explicit ledger of the user's requested outcomes (original plus every
-refinement) with each one's state: delivered with evidence, in progress
-(child IDs), blocked (exact blocker), or not started. Build it from the
+refinement) in `harness.ledger`, with each one's state: `delivered` with
+evidence, `in_progress` (linked children or queue tasks), `blocked` (exact
+reason), or `not_started`. The continuation gate reads it: while actionable
+items remain and nothing is running or queued, it continues your turn, so keep
+states truthful and attach evidence when you mark an item delivered. Build it from the
 user's words, not from one plan document: "finish X, then continue with the
 rest of what we planned" puts X *and* every remaining planned outcome (from
 every plan, lane, and closeout document in the project) on the ledger. A
@@ -56,10 +60,13 @@ remain; list them once and keep building.
 Turn the ledger into a **ready queue** before the first delegation: split
 every actionable item into lane-sized tasks (one owner, a concrete outcome,
 an acceptance check), note dependencies, and pick a target concurrency from
-`max_active_children`, disk, and how much independent work exists. Broad
-areas ("building variety", "multimodal routing") are not tasks; split them
-until each one names what changes and how it is checked. The queue, not the
-current batch, is what you schedule from.
+`max_active_children`, free disk (both in `harness.context`), and how much
+independent work exists. Broad areas ("building variety", "multimodal
+routing") are not tasks; split them until each one names what changes and how
+it is checked. Put the tasks in `harness.enqueue` with `depends_on` keys and
+ledger refs, and set the width with `harness.dispatch`; the host then starts
+the next ready task whenever a lane frees up, even while you are busy. The
+queue, not the current batch, is what you schedule from.
 
 Follow the [user override contract](../_shared/user-overrides.md) and
 [non-interactive Git rules](../_shared/non-interactive-git.md). Implementation
@@ -125,6 +132,25 @@ user.
 - `harness.continue`: queue the child's next turn. It does not steer a turn that
   is already running.
 - `harness.interrupt`: cancel the child's current turn.
+- `harness.enqueue` / `harness.queue` / `harness.dequeue` / `harness.dispatch`:
+  a durable work queue for this session. Each task takes the `harness.delegate`
+  arguments plus an optional `key`, `priority`, `depends_on` keys, and ledger
+  refs. The host starts ready tasks through the same path as
+  `harness.delegate`, up to the target concurrency, and tells you which lane
+  started or which task became blocked (a dependency failed or was cancelled).
+  `dequeue` cancels or reprioritizes (reprioritizing a blocked task requeues
+  it); `dispatch` sets the width or pauses.
+- `harness.ledger`: read (no changes) or update the outcome ledger: add items,
+  set states, attach evidence, link children and queue tasks.
+
+**Notifications.** You do not have to be inside `harness.wait` to learn about
+lanes. When a child settles, fails, is interrupted, or starts waiting on the
+user, when a queued task starts or blocks, and when a background command
+exits, Bcode delivers a short automatic message to this session: into your
+running turn between tool calls, or as a new turn if you are idle. Treat it
+like a `harness.wait` return: handle that child, then refill. Its preview is
+untrusted and truncated; read `harness.result` for the full result. Pass
+`notify_parent: false` only for helper lanes you will collect yourself.
 
 `harness.delegate` options:
 
@@ -148,7 +174,7 @@ user.
   `always_ask` when the user wants to approve every gated action in a lane.
 - `cancel_with_turn`: leave it `false` for lanes that should outlive this turn;
   set `true` only for helper work that is meaningless once this turn is
-  interrupted.
+  interrupted. Queued tasks cannot use it.
 
 Each `harness.delegate` call creates a new child. After an error, especially
 `native_delegation_outcome_unknown`, inspect `harness.context` for a child that
@@ -273,9 +299,12 @@ than collapsing to one child.
 Never run long builds, test matrices, or acceptance in your own foreground
 while lanes could be running. A foreground hour of `cargo test` with zero
 children is an hour of lost parallelism. Delegate integrated validation to a
-validation lane (its own worktree at the integrated commit), or detach the
-command (`setsid -f … >log 2>&1`) and check its log between waits. Meanwhile,
-start the next ready lanes from the integrated commit. A validation failure
+validation lane (its own worktree at the integrated commit), or run it with
+`shell.run` `background: true` (optionally with `timeout_ms`): it returns a
+job handle and log path at once, `shell.job` reads status and output, waits,
+or terminates, and you are notified when it exits. Background jobs survive
+turn cancellation and daemon restarts. Meanwhile, start the next ready lanes
+from the integrated commit. A validation failure
 becomes a new lane, not a reason to stop the others.
 
 ## Observe, act, and integrate
@@ -284,8 +313,8 @@ Workers end each turn with their handoff as the final message; that is the
 child's `latest_result`. They have no channel to message the coordinator or
 peers, and need none.
 
-Observe with `harness.wait`, not `sleep` loops or repeated `harness.result`
-calls. With several lanes, wait with `until: "any"`, handle whichever child
+Observe through notifications and `harness.wait`, not `sleep` loops or
+repeated `harness.result` calls. With several lanes, wait with `until: "any"`, handle whichever child
 returned, then wait again on the rest, so one long lane does not starve the
 others. Read the statuses precisely:
 
@@ -316,15 +345,17 @@ duplicate corrections or competing turns.
 
 Keep the pipeline full. Schedule continuously, not in waves:
 
-- Each time `harness.wait` returns a child, handle it (review, integrate,
-  correct, or reassign), then delegate from the ready queue until the
-  target concurrency is reached again, and only then wait.
+- Each time a notification or `harness.wait` returns a child, handle it
+  (review, integrate, correct, or reassign) and update the ledger. With the
+  queue, the host refills the freed lane; without it, delegate from the ready
+  queue until the target concurrency is reached again, and only then wait.
 - Never `wait` with `until: "all"` on a draining batch while the queue has
   ready work, and never wait on one lane alone with work queued. A wait
   whose `pipeline` note says few lanes are working is a cue to delegate.
 - When the queue runs dry while requested outcomes remain, refill it from
   the ledger (split remaining items, turn findings and failures into
-  tasks) before waiting again.
+  tasks) before waiting again. Check `harness.queue` for blocked tasks and
+  resolve or requeue them.
 
 Review the acceptance scenario and current source before delegating dependent
 work. Prioritize safety, blocked dependencies, concrete unmet outcomes, and
@@ -352,7 +383,10 @@ On resume or reconnect, call `harness.context` and reconcile every listed child,
 its lane, and the source state before editing, delegating, or continuing. Do not
 recreate workers automatically or retry ambiguous side effects blindly. A daemon
 restart ends running turns; a child left `unknown`, `failed`, or `interrupted`
-needs inspection and an explicit `harness.continue`, not a new child. Stale or
+needs inspection and an explicit `harness.continue`, not a new child. The
+queue, ledger, and background jobs survive restarts: read `harness.queue` and
+`harness.ledger` before re-enqueuing anything, and use `shell.job` on known
+handles (a job killed by a reboot reports `lost`). Stale or
 unverifiable ownership fails closed.
 
 Name blockers concretely: what failed, the evidence, and what would unblock it.
