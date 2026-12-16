@@ -17,3 +17,15 @@ The Bcode Nix export maps whole-tool hints in shared manifests to native
 names. Command patterns cannot safely be mapped to unrestricted `shell.run`;
 these and other unmatched operations remain subject to approval. A skill is
 never an authorization to expand the agent's permissions.
+
+## Formatting changed files
+
+When formatting is in scope, use plain `clippier fmt` from the repository
+root in personal projects and repositories using Clippier. It already selects
+changed files, including staged and untracked files. Inspect the selection for
+unrelated work first; in parallel workflows have the coordinator format once
+after integration. Use `clippier fmt --check` for permitted read-only checks.
+Use the project's development shell if required tools are missing. Report
+skipped formatters rather than claiming coverage. In other repositories,
+follow their documented formatter. This does not authorize edits in a
+read-only workflow or replace an exact CI reproduction command.

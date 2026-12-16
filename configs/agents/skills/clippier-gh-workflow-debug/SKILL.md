@@ -188,7 +188,7 @@ and propose a concrete fix.
 | Machete (unused dep)  | `cargo-machete found unused dependencies: <crate> -- <path>/Cargo.toml: <dep>` | Remove the dependency from `Cargo.toml`, or add to `[package.metadata.cargo-machete] ignored = [...]` if it's a false positive |
 | Clippy                | `error[EXXXX]: ...` or `warning: ... -D warnings`                              | Fix the Clippy lint in the source code                                                                                         |
 | Test failure          | `test <name> ... FAILED` with assertion output                                 | Fix the failing test or the code it tests                                                                                      |
-| Format                | `Diff in <file>`                                                               | Run `cargo fmt` locally                                                                                                        |
+| Format                | `Diff in <file>`                                                               | Run `clippier fmt` locally                                                                                                     |
 | Cargo Deny (licenses) | `licenses FAILED` with dependency tree                                         | Update `deny.toml` to allow the license, or replace the dependency                                                             |
 | Feature propagation   | `missing propagation: <feature> in <package>`                                  | Add the feature to the appropriate `Cargo.toml` `[features]` section                                                           |
 
