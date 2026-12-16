@@ -45,7 +45,9 @@ refinement) in `harness.ledger`, with each one's state: `delivered` with
 evidence, `in_progress` (linked children or queue tasks), `blocked` (exact
 reason), or `not_started`. The continuation gate reads it: while actionable
 items remain and nothing is running or queued, it continues your turn, so keep
-states truthful and attach evidence when you mark an item delivered. Build it
+states truthful and attach evidence when you mark an item delivered. The ledger
+belongs to the coordinating session: tell lanes not to keep their own ledger
+and to report through their final handoff instead. Build it
 from the
 user's words, not from one plan document: "finish X, then continue with the
 rest of what we planned" means the agreed plan in this conversation, not
@@ -363,7 +365,12 @@ Keep the pipeline full. Schedule continuously, not in waves:
 - When the queue runs dry while requested outcomes remain, refill it from
   the ledger (split remaining items, turn findings and failures into
   tasks) before waiting again. Check `harness.queue` for blocked tasks and
-  resolve or requeue them.
+  resolve or requeue them. A wait or notification that names actionable
+  ledger items with nothing queued is that cue: enqueue before waiting.
+- `harness.wait` accepts queued task IDs, so wait on the batch you enqueued
+  rather than only on lanes already running. Do not wait on a single lane,
+  or foreground-wait a background job, while ledger items are actionable and
+  lanes are free.
 
 Review the acceptance scenario and current source before delegating dependent
 work. Prioritize safety, blocked dependencies, concrete unmet outcomes, and
