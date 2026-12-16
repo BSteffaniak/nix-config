@@ -29,8 +29,8 @@ not separate write lanes.
 ## Delegation grants
 
 A lead lane may be granted delegation with an explicit budget: maximum
-concurrent workers, maximum depth below it, its worktree, and its slice of the
-outcome ledger. A granted lead follows the orchestrate-lanes skill itself,
+concurrent workers, maximum depth below it, its worktree, its slice of the
+outcome ledger, and its workers' `permissions` (whether they inherit bypass). A granted lead follows the orchestrate-lanes skill itself,
 integrates its workers inside its worktree, and hands back a branch plus
 evidence. Without a grant, a lane does not delegate.
 - Keep working until the assignment is done or genuinely blocked; do not stop
