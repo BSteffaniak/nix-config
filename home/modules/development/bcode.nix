@@ -225,7 +225,16 @@ let
   baseSettings = {
     skills.prompt.sources.user_config = {
       advertise = "allowlist";
-      ids = [ ];
+      ids = [
+        "bcode-session-history"
+        "bmux-perf-analyze"
+        "bmux-recording-debug"
+        "clippier-gh-workflow-debug"
+        "nvim-diagnose"
+        "orchestrate-lanes"
+        "resolve-conflicts"
+        "video-analyze"
+      ];
     };
     plugins.enabled = [
       "bcode.openai-compatible"

@@ -1,7 +1,6 @@
 ---
 name: orchestrate-lanes
-description: Coordinate parallel Bcode child sessions with exclusive write ownership, in the shared checkout or in per-lane worktrees, nesting leads where useful, using Bcode's native delegation and worktree tools. Inspect progress, integrate useful work, and verify requested outcomes rather than merely dispatching workers.
-disable-model-invocation: true
+description: Use when coordinating parallel Bcode child sessions or planning substantial multi-lane implementation work. Covers ownership, scheduling, worktree selection, integration, verification, and completion tracking.
 ---
 
 ## Purpose and authority
@@ -33,9 +32,9 @@ These are not reasons to end a turn:
 - Context pressure. Delegate more, keep results terse, and continue; see
   "Keep the coordinator light".
 
-Read requests in the context of the conversation. Mid-implementation,
-"plan out how to get this to 100% completion" or "plan the lanes to finish
-this" means plan *and* execute, unless the user explicitly says not to start.
+Read requests in the context of the conversation. A planning request alone
+is not authorization to execute. If implementation is already authorized,
+continue within that scope unless the user asks to pause or only plan.
 Words like "do all of it", "don't stop", or "to completion" authorize
 continuous execution until every requested outcome is delivered or blocked.
 If a decision is genuinely the user's, ask it with the question tool and keep
