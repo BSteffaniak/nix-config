@@ -4,6 +4,31 @@ Helper scripts for creating and managing NixOS/Darwin host configurations.
 
 ## Scripts Overview
 
+### `check-skills.py` (Offline skill validation)
+
+From the repository root, using Python 3 (standard library only):
+
+```bash
+python3 scripts/check-skills.py
+for test in scripts/tests/skills-*.py; do python3 -B "$test" || exit 1; done
+# After building the Home Manager bcode/skills source, before switching:
+python3 scripts/tests/check-bcode-bundle.py /path/to/built/bcode-skills
+```
+
+Checks `configs/agents/skills` independently and `configs/bcode/skills` with
+shared files visible, matching the Bcode overlay. Checks flat `SKILL.md`
+frontmatter (directory name, description, optional ID and invocation flags),
+ID collisions, relative Markdown links, backticked paths and bundled scripts
+invoked via `<skill-directory>/`. The literal
+`skills.prompt.sources.user_config`
+allowlist in `home/modules/development/bcode.nix` must contain unique, known,
+model-invocable IDs. Manual-only skills need not be advertised.
+
+This is a source check, not a Nix evaluator or full YAML/Markdown parser. It
+exits nonzero on errors. Offline tests use synthetic inputs and temporary
+repositories (requires Git, Bash, jq, FFmpeg and Neovim). The bundle check
+reads the supplied build output without switching the host or running Bcode.
+
 ### `bootstrap.sh` (Main Script)
 
 Interactive bootstrap script that guides you through creating a new host
