@@ -236,6 +236,13 @@ let
       "bcode.bedrock"
     ];
     plugins.config."bcode.git".ui = gitUiSettings;
+    # Personal review sessions can file and look up product feedback directly.
+    plugins.config."bcode.code_review".assistant.tools.extra = [
+      "feedback.record"
+      "feedback.report"
+      "feedback.search"
+      "feedback.get"
+    ];
 
     worktree.setup.direnv_allow = true;
 
@@ -391,6 +398,8 @@ let
       };
       baseOverlay = {
         skills.prompt.sources.user_config = finalSettings.skills.prompt.sources.user_config;
+        plugins.config."bcode.code_review".assistant.tools.extra =
+          finalSettings.plugins.config."bcode.code_review".assistant.tools.extra;
         milestones = {
           enabled = milestoneModel != null;
           follow_title = true;
