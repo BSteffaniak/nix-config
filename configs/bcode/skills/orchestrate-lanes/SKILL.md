@@ -45,10 +45,11 @@ refinement) in `harness.ledger`, with each one's state: `delivered` with
 evidence, `in_progress` (linked children or queue tasks), `blocked` (exact
 reason), or `not_started`. The continuation gate reads it: while actionable
 items remain and nothing is running or queued, it continues your turn, so keep
-states truthful and attach evidence when you mark an item delivered. Build it from the
+states truthful and attach evidence when you mark an item delivered. Build it
+from the
 user's words, not from one plan document: "finish X, then continue with the
-rest of what we planned" puts X *and* every remaining planned outcome (from
-every plan, lane, and closeout document in the project) on the ledger. A
+rest of what we planned" means the agreed plan in this conversation, not
+unrelated backlogs or every historical project document. A
 finished phase, closeout, or document is one ledger item, never the whole
 request. Before ending a turn, re-read the user's latest request verbatim and
 walk the ledger: if any item is not started or in progress and actionable,
@@ -130,7 +131,7 @@ user.
   or questions.
 - `harness.continue`: queue the child's next turn. It does not steer a turn that
   is already running.
-- `harness.interrupt`: cancel the child's current turn.
+- `harness.interrupt`: request interruption; acknowledgement is not settlement.
 - `harness.enqueue` / `harness.queue` / `harness.dequeue` / `harness.dispatch`:
   a durable work queue for this session. Each task takes the `harness.delegate`
   arguments plus an optional `key`, `priority`, `depends_on` keys, and ledger
@@ -153,15 +154,18 @@ untrusted and truncated; read `harness.result` for the full result. Pass
 
 `harness.delegate` options:
 
-- Always pass `instance_id: "bcode"` so a configured default external agent can
-  never capture a lane.
+- Use native children. Omit `instance_id` when Bcode is the only target;
+  explicitly select `bcode` if another harness could otherwise be selected.
 - `title`: the lane name, so the user can tell children apart.
 - `agent` and `model`: omit them by default; the child uses the session's
   default agent profile and this session's provider, model, and credentials,
   even when no client is attached. Choose another only on the user's request or
-  a verified need, using names from `harness.context`. When the user names a
-  provider, profile, or model for workers, confirm the first child's model in
-  `harness.context` before delegating the rest of the wave. Discovery is not
+  a verified need. When the user names a provider, profile, or model, verify
+  selection before admitting work. Parent `harness.context` may only report
+  the parent's model; a child ID or title proves nothing about its selection.
+  Have the first child check its own runtime metadata before doing work and
+  report the effective provider, model and profile. If unavailable, stop and
+  clarify rather than guess. Discovery is not
   permission to change providers or spend.
 - `cwd`: absolute working directory, default this session's workspace. Set
   `worktree: true` when `cwd` is a registered worktree of this repository,
@@ -239,7 +243,10 @@ Use **one worktree per lane or workstream** when any of these hold:
   stepping on each other;
 - a lane is exploratory and may be discarded.
 
-How:
+If available, `worktree_name` on `harness.delegate` or `harness.enqueue`
+creates a new worktree and branch from HEAD, without uncommitted changes.
+Do not combine it with `cwd` or `worktree`. Record the returned path and
+branch and use steps 3–5 below. For explicit setup:
 
 1. `worktree.create` with a lane-specific `name` (and `new_branch` when the
    repository wants named branches). Base it on the current integrated
@@ -313,7 +320,8 @@ child's `latest_result`. They have no channel to message the coordinator or
 peers, and need none.
 
 Observe through notifications and `harness.wait`, not `sleep` loops or
-repeated `harness.result` calls. With several lanes, wait with `until: "any"`, handle whichever child
+repeated `harness.result` calls. With several lanes, wait with `until: "any"`,
+handle whichever child
 returned, then wait again on the rest, so one long lane does not starve the
 others. Read the statuses precisely:
 
@@ -322,7 +330,7 @@ others. Read the statuses precisely:
   to the user in this session's view; the coordinator cannot answer it. Tell
   the user which lane is asking and what, and keep working on other lanes.
 - `settled`: idle, not accepted. Review `latest_result` and the actual source.
-- `failed` or `interrupted`: the last turn did not finish normally. Inspect
+- `failed`, `failed_transient` or `interrupted`: the last turn did not finish normally. Inspect
   before deciding to continue, reassign, or stop. A transient provider or
   credential failure (for example "account credentials are unavailable")
   usually warrants inspecting what landed and `harness.continue` on the same
@@ -332,9 +340,10 @@ others. Read the statuses precisely:
   done. `harness.wait` keeps waiting on it until the timeout.
 - A wait that returns `timed_out` proves nothing about settlement.
 
-For deeper evidence than `latest_result`, read the child's history with
-`bcode session history <child-id> --json` (see `bcode-session-history`); in a
-Bcode shell, `bcode` is this daemon's exact executable.
+When a preview is truncated, read `harness.result` first. For deeper evidence
+follow the [history contract](../_shared/session-history.md) and
+[bcode-session-history](../bcode-session-history/SKILL.md) for bounded,
+read-only child history. Never use a CLI to drive delegated children.
 
 Prefer precise corrections in the existing worker session. Send them with
 `harness.continue` once the child has settled. To correct a running worker that
