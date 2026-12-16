@@ -35,7 +35,7 @@ cargo run -p bmux_cli -- recording list --json
 Parse and present top candidates by recency and size:
 
 ```bash
-cargo run -p bmux_cli -- recording list --json | jq -r '.recordings[] | [.id, .started_at, .event_count, .payload_bytes] | @tsv'
+cargo run -p bmux_cli -- recording list --json | jq -r '.[] | [.id, .started_epoch_ms, .event_count, .payload_bytes] | @tsv'
 ```
 
 If multiple candidates could match the repro, ask the user which one to inspect
@@ -43,10 +43,10 @@ before continuing.
 
 ### 2. Build a quick timeline skeleton
 
-Inspect early events to identify protocol shape and establish sequence context:
+Inspect an initial prefix. Set `rid` to the confirmed recording ID.
 
 ```bash
-cargo run -p bmux_cli -- recording inspect <recording-id> --json --limit 400
+cargo run -p bmux_cli -- recording inspect "$rid" --json --limit 400 | jq -c '.[] | {seq, wall_epoch_ms, kind}'
 ```
 
 Capture the user-expected flow in one line (example: `split pane -> create
@@ -56,63 +56,39 @@ Treat this as the expected chain to validate in later steps.
 
 ### 3. Find anchor events fast
 
-Locate the raw event file path:
-
-```bash
-ls "$HOME/Library/Application Support/bmux/State/runtime/recordings/<recording-id>"
-```
-
-Use `rg` to find first-pass anchors in `events.jsonl` (request names and key
-server events):
-
-```bash
-rg -n '"split_pane"|"create_context"|"attach_context"|"select_context"|"client_attached"|"client_detached"' "$HOME/Library/Application Support/bmux/State/runtime/recordings/<recording-id>/events.jsonl"
-```
-
-Record candidate sequence numbers for each action stage.
+Native recordings use binary segments. Use `inspect` to decode them, not
+`rg` or a line reader on the recording directory. `--limit` selects a prefix,
+not a sequence offset. Increase it deliberately if needed; absence in a
+prefix is not evidence that a request never completed. The CLI can load the
+entire recording even when its output is limited.
 
 ### 4. Reduce noise and extract a high-signal stream
 
-Most recordings are dominated by `poll_events`. Filter to high-value event
-kinds:
-
-- `request_start`
-- `request_done`
-- `server_event`
-- `pane_input_raw` (when present)
-
-Generate a compact event stream with Python:
+Keep request failures and server transitions, omitting raw input, response
+bytes and unrelated successful polling. Inspect the event variant names for
+anchors like `client_attached` and `client_detached`.
 
 ```bash
-python3 - <<'PY'
-import json
-from pathlib import Path
-
-rid = "<recording-id>"
-path = Path.home() / "Library/Application Support/bmux/State/runtime/recordings" / rid / "events.jsonl"
-keep = {"request_start", "request_done", "server_event", "pane_input_raw"}
-
-for line in path.open():
-    evt = json.loads(line)
-    k = evt.get("kind")
-    if k not in keep:
-        continue
-    seq = evt.get("seq")
-    ts = evt.get("ts")
-    req = evt.get("request") or evt.get("name") or ""
-    out = evt.get("outcome") or evt.get("event") or ""
-    print(f"{seq}\t{ts}\t{k}\t{req}\t{out}")
-PY
+cargo run -p bmux_cli -- recording inspect "$rid" --json --limit 400 | jq -c '
+  .[] | select(.kind == "request_start" or .kind == "request_done" or
+                .kind == "request_error" or .kind == "server_event")
+  | .payload[.kind] as $p
+  | select($p.request_kind != "poll_events" or .kind == "request_error")
+  | {seq, wall_epoch_ms, session_id, client_id, pane_id, kind,
+     request_id: $p.request_id, request_kind: $p.request_kind,
+     response_kind: $p.response_kind, error_code: $p.error_code,
+     event: ($p.event | if type == "object" then keys else . end)}'
 ```
 
-If output volume is still high, narrow to request names related to the repro.
+For relevant sequences only, inspect `.payload.server_event.event` for
+transition IDs. Do not infer unavailable context IDs from binary fields.
 
 ### 5. Validate critical transitions
 
 For each user action, verify the expected request/event chain:
 
 1. `request_start` for the action
-2. matching `request_done` with success outcome
+2. matching `request_done` (check `response_kind`) or `request_error` (check `error_code`), correlated by `request_id` and client
 3. related `server_event` transitions (for context/window changes, especially `client_detached` and `client_attached`)
 
 For context switch issues, confirm whether `select_context` resolves to the
@@ -152,18 +128,6 @@ If root cause is still unclear, iterate with one focused refinement at a time:
 
 After each refinement, restate whether the failure appears client-side request
 handling, server state transition, or attach synchronization.
-
-## Worked example (reference)
-
-Recording `1234394d-01c4-4e3a-96d5-adb2e8c47b46` produced these useful anchors
-during prior analysis:
-
-- `split_pane`: request start around `seq 441670`, done around `seq 441672`
-- context creation/attach transition around `seq 604476` to `seq 604484`
-- later context switch attempt (`select_context`) around `seq 3570886` to `seq 3570889`
-
-Use these as landmarks when validating repros with similar flow (`split -> new
-context/window -> switch back`).
 
 ## Rules
 

@@ -150,7 +150,7 @@ range being extracted (which may be the full video or a user-specified segment):
 
 **Constraints:**
 
-- **Floor**: Never go below 1 fps.
+- **Long clips**: Allow fractional fps to cover the whole range in 200 frames.
 - **Ceiling**: Never exceed the video's native fps.
 - **Frame count sanity check**: If the calculated fps would produce more than 200 frames, reduce fps until the frame count is ≤ 200. This prevents overwhelming the context with too many images on the initial pass.
 
@@ -194,6 +194,7 @@ Use `python3` to compute fps, frame count, max dimension, and quality together:
 ```bash
 python3 -c "
 import math
+from fractions import Fraction
 duration = 45.2  # effective duration in seconds
 native_fps = 30
 pass_type = 'initial'  # 'initial', 'detail', or 'full'
@@ -212,13 +213,13 @@ elif duration <= 600:
 else:
     fps = 1
 
-fps = min(fps, native_fps)
+# Use a positive duration and a known positive rate (e.g. '30000/1001').
+duration = Fraction(str(duration))
+native_fps = Fraction(str(native_fps))
+if duration <= 0 or native_fps <= 0:
+    raise ValueError('Check duration and frame rate before extracting')
+fps = min(fps, native_fps, 200 / duration)
 frame_count = math.ceil(duration * fps)
-
-# Reduce fps if too many frames
-while frame_count > 200 and fps > 1:
-    fps = max(1, fps - 1)
-    frame_count = math.ceil(duration * fps)
 
 # --- Resolution tiers ---
 if frame_count <= 10:
@@ -243,55 +244,31 @@ print(f'{fps} {frame_count} {max_dim} {quality}')
 Report the plan:
 
 ```
-Extracting at 4 fps → ~181 frames
+Extracting at 3 fps → ~136 frames
 Resolution: scaled to max 600px | Quality: JPEG q=5 (initial scan)
 ```
 
 ### 4. Extract frames
 
-Create a temporary directory for the frames:
+Use a fresh private directory for every extraction. Never reuse a previous
+pass based on the path alone. Keep the input, start, duration, rate, size,
+quality and output directory together in the report. Set `START` to zero for
+the full video, or to the seek offset for a segment. Use the effective duration
+and Step 3 values; this example extracts 30 seconds starting at 1:30.
 
 ```bash
-HASH=$(python3 -c "import hashlib; print(hashlib.md5(b'/path/to/video.mp4').hexdigest()[:8])")
-mkdir -p "/tmp/video-analyze-$HASH"
+VIDEO="/path/to/video.mp4"
+START=90 DURATION=30 FPS=5 MAX_DIM=600 QUALITY=5
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/video-analyze.XXXXXXXX") || exit 1
+ffmpeg -nostdin -ss "$START" -i "$VIDEO" -t "$DURATION" \
+  -vf "fps=$FPS,scale='min(iw,$MAX_DIM)':'min(ih,$MAX_DIM)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
+  -frames:v 200 -q:v "$QUALITY" "$OUT/frame_%04d.jpg"
 ```
 
-The directory name format is: `/tmp/video-analyze-<hash>/`
-
-If the directory already exists and contains frames from a previous extraction,
-note this and offer to reuse them if the video file hasn't changed. Otherwise,
-clear the directory first.
-
-#### Full video extraction
-
-```bash
-ffmpeg -i "/path/to/video.mp4" \
-  -vf "fps=5,scale=800:800:force_original_aspect_ratio=decrease:force_divisible_by=2" \
-  -q:v 5 /tmp/video-analyze-abcd1234/frame_%04d.jpg
-```
-
-#### Time range extraction
-
-```bash
-# Extract from 1:30 for 30 seconds at 5 fps
-ffmpeg -ss 90 -i "/path/to/video.mp4" -t 30 \
-  -vf "fps=5,scale=800:800:force_original_aspect_ratio=decrease:force_divisible_by=2" \
-  -q:v 5 /tmp/video-analyze-abcd1234/frame_%04d.jpg
-```
-
-#### The `-vf` filter chain
-
-The `-vf` parameter chains two filters together:
-
-1. `fps=N` — Extract at N frames per second
-2. `scale=MAX_DIM:MAX_DIM:force_original_aspect_ratio=decrease:force_divisible_by=2` — Scale the frame so that **neither width nor height** exceeds MAX_DIM pixels, maintaining aspect ratio. `force_original_aspect_ratio=decrease` means it only shrinks, never upscales. `force_divisible_by=2` ensures even pixel dimensions (required by some codecs).
-
-Replace `MAX_DIM` with the value from the resolution tier calculated in Step 3
-(e.g., 600, 800, 1200, or 1600).
-
-**Do not use `scale='min(W,iw)':-1`** — that syntax only constrains width and
-lets height float freely, which fails for portrait/vertical videos where height
-can exceed the API limit.
+The frame limit guards against rounding. The `min` expressions prevent
+upscaling on both axes; `decrease` fits the aspect ratio inside that box and
+`force_divisible_by=2` rounds dimensions down to even pixels. Stop on failure
+or zero frames. Do not present an incomplete extraction as the full range.
 
 #### Other flags
 
@@ -303,7 +280,7 @@ can exceed the API limit.
 After extraction, count the frames:
 
 ```bash
-ls /tmp/video-analyze-abcd1234/frame_*.jpg | wc -l
+find "$OUT" -name 'frame_*.jpg' -type f | wc -l
 ```
 
 #### Verify dimensions
@@ -312,13 +289,13 @@ ls /tmp/video-analyze-abcd1234/frame_*.jpg | wc -l
 presenting any frames:
 
 ```bash
-ffprobe -v quiet -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/video-analyze-abcd1234/frame_0001.jpg
+ffprobe -v quiet -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$OUT/frame_0001.jpg"
 ```
 
 If either dimension exceeds 2000px, the extraction failed to scale correctly. Do
 not present the frames. Instead:
 
-1. Delete the oversized frames
+1. Set aside the oversized frames
 2. Re-extract with an explicitly lower `MAX_DIM` (halve the current value)
 3. Re-verify before presenting
 
@@ -329,8 +306,8 @@ expected.
 Report:
 
 ```
-Extracted 181 frames to /tmp/video-analyze-abcd1234/
-Covering 0:00 – 0:45.2 at 4 fps | max 600px | JPEG q=5
+Extracted 136 frames to /tmp/video-analyze.example/
+Covering 0:00 – 0:45.2 at 3 fps | max 600px | JPEG q=5
 ```
 
 ### 5. Present frames
@@ -382,7 +359,7 @@ Show a representative sample to avoid context overload:
 After showing the sample, note which frames were shown and which were skipped:
 
 ```
-Showed 30 of 181 frames (sampled). Frames cover 0:00–0:45.
+Showed 30 of 136 frames (sampled). Frames cover 0:00–0:45.
 To see a specific segment in detail, ask for a time range (e.g., "show me 0:10 to 0:20").
 ```
 
@@ -391,7 +368,7 @@ To see a specific segment in detail, ask for a time range (e.g., "show me 0:10 t
 For each frame or batch, note the approximate timestamp:
 
 ```
-Frame 15 (~3.0s):
+Frame 15 (~1:32.80):
 [Read frame_0015.jpg]
 ```
 
@@ -399,9 +376,11 @@ Use `python3` to calculate timestamps from frame numbers:
 
 ```bash
 python3 -c "
+from fractions import Fraction
 frame_num = 15
-fps = 5
-timestamp = (frame_num - 1) / fps
+start = 90  # actual -ss in seconds; zero for full video
+fps = Fraction('5')  # actual filter rate, including fractions
+timestamp = start + float((frame_num - 1) / fps)
 minutes = int(timestamp // 60)
 seconds = timestamp % 60
 print(f'{minutes}:{seconds:05.2f}')
@@ -424,16 +403,8 @@ If the user wants to see a specific segment more closely:
 1. Parse the requested time range
 2. Recalculate fps using the duration tiers from Step 3, but applied to the **segment duration** (shorter segments get higher fps)
 3. Recalculate resolution and quality using `pass_type = 'detail'` — this gives higher JPEG quality (`-q:v 3`) and the resolution tier is based on the new (smaller) frame count, so images will typically be larger and sharper
-4. Clear the temp directory (or create a subdirectory like `/tmp/video-analyze-<hash>/detail/`)
-5. Re-extract frames for just that segment with the updated parameters
-6. Present all re-extracted frames (the segment is short, so frame count should be manageable)
-
-```bash
-# Example: re-extract 0:10 to 0:15 at 10 fps, detail quality
-ffmpeg -ss 10 -i "/path/to/video.mp4" -t 5 \
-  -vf "fps=10,scale=1200:1200:force_original_aspect_ratio=decrease:force_divisible_by=2" \
-  -q:v 3 /tmp/video-analyze-abcd1234/detail/frame_%04d.jpg
-```
+4. Repeat Step 4 in a fresh directory. For 0:10–0:15 use `START=10 DURATION=5 FPS=10 MAX_DIM=800 QUALITY=3` if native fps allows.
+5. Present using Step 5 and label times relative to the original video.
 
 #### Request full re-extract at higher fps
 
@@ -442,7 +413,7 @@ If the user wants the entire video at higher detail:
 1. Warn if this will produce a large number of frames (> 100)
 2. Use the Question tool to confirm if > 200 frames would be generated
 3. Use `pass_type = 'detail'` for quality, but keep the resolution tier based on the actual frame count (many frames still means smaller images)
-4. Clear and re-extract at the requested fps
+4. Repeat Step 4 at the requested rate capped by native fps. Only after confirmation, increase `-frames:v` to the expected count for this pass.
 5. Present using the same adaptive strategy from Step 5
 
 #### Full detail mode
@@ -464,13 +435,13 @@ integrates naturally into the conversation flow.
 
 - **Minimize interruptions.** Only use the Question tool when genuinely ambiguous (multiple video candidates, confirmation for large re-extractions). If the user's intent is clear, proceed directly. This skill should integrate into an existing conversation without breaking flow.
 - **Never exceed native fps.** Do not extract more frames per second than the video actually has. Cap extraction fps at the native frame rate.
-- **Respect the 2000px API limit.** The model rejects images where **either width or height** exceeds 2000px in many-image requests. Always use `scale=W:H:force_original_aspect_ratio=decrease:force_divisible_by=2` in ffmpeg to constrain both dimensions. The resolution tiers in Step 3 are designed to stay well under this ceiling — never bypass them. After extraction, always verify the first frame's dimensions with ffprobe before presenting any frames.
+- **Respect the 2000px API limit.** The model rejects images where **either width or height** exceeds 2000px in many-image requests. Always use the Step 4 scale filter in ffmpeg to constrain both dimensions. The resolution tiers in Step 3 are designed to stay well under this ceiling — never bypass them. After extraction, always verify the first frame's dimensions with ffprobe before presenting any frames.
 - **Beware context contamination.** Images from previous frame extractions persist in the conversation history and are re-sent to the API with every message. If an earlier extraction in the same conversation produced oversized frames (e.g., before the scale filter was applied), those old images will cause API rejections regardless of how correct the new frames are. When this happens, advise the user to start a fresh conversation. There is no way to remove images from conversation history.
 - **Frame count and image size awareness.** Be mindful of both the number of frames and their individual size. More than 200 frames in a single pass degrades context quality. Use the adaptive resolution and quality tiers from Step 3: more frames = smaller, more compressed images. Fewer frames = larger, sharper images. Use sampling and batching in Step 5 to stay within reasonable limits.
 - **JPEG by default, enhance only when needed.** Use JPEG output for all extractions. Initial scans use quality 5, detail passes use quality 3, and full detail uses quality 2. Never use PNG unless the user explicitly requests lossless output and is extracting very few frames (≤ 5).
-- **Cross-platform commands.** Use `python3` for hashing, date math, timestamp calculations, and file discovery (via `os.path.getmtime`). Do not use `stat -f` (broken with `find -exec` on macOS) or `find -printf` (GNU-only). The `python3` + `find -print0` + `xargs -0` pattern is reliable on all platforms.
+- **Cross-platform commands.** Use `python3` for date math, timestamp calculations, and file discovery (via `os.path.getmtime`). Do not use `stat -f` (broken with `find -exec` on macOS) or `find -printf` (GNU-only). The `python3` + `find -print0` + `xargs -0` pattern is reliable on all platforms.
 - **No hardcoded paths.** Derive search directories from the tool/source hint and the OS. Never hardcode user-specific directory paths.
-- **Temp directory hygiene.** Always report the temp directory path so the user knows where frames are stored. Do not auto-delete the directory — the user may want to reference the frames later. Reuse existing frames when the video file hasn't changed.
+- **Temp directory hygiene.** Always report the temp directory path so the user knows where frames are stored. Do not auto-delete the directory — the user may want to reference the frames later. Never mix outputs from different passes.
 - **Time ranges are natural language.** Accept human-friendly time specifications ("first 10 seconds", "from 1:30 to 2:00", "the part where the error appears around 0:45") and convert them to precise ffmpeg flags. When a description is vague ("around 0:45"), add padding (e.g., ±5 seconds).
 - **Nix fallback for ffmpeg.** If ffmpeg/ffprobe are not on `$PATH` but `nix` is available, transparently prefix commands with `nix shell nixpkgs#ffmpeg -c`. Check once at the start and apply consistently.
 - **Report what you see.** When describing frame content, be specific and reference frame numbers and timestamps. Do not fabricate details that aren't visible in the frames.

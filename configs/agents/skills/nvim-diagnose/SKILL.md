@@ -63,16 +63,15 @@ Ask the user how to gather error information:
 
 ### 2. Capture diagnostics
 
-Run headless neovim commands to gather diagnostic data. Always capture both
-stdout and
-stderr (`2>&1`). Use a 30-second timeout per command to avoid hangs from plugins
-that
-block in headless mode.
+Capture both streams (`2>&1`) with a 30-second runner timeout per command.
+Disable swap and ShaDa; never redirect diagnostics to files. User startup
+code and health checks can still have side effects. Use pasted errors instead
+when strict read-only execution is required.
 
 #### 2a. Startup errors
 
 ```bash
-nvim --headless -c 'qa!' 2>&1
+nvim --headless -n -i NONE -c 'qa!' 2>&1
 ```
 
 Errors printed to stderr during startup appear here. This is the most reliable
@@ -82,37 +81,28 @@ any plugin that throws during `init.lua` processing will surface.
 #### 2b. Startup messages
 
 ```bash
-nvim --headless -c 'lua vim.defer_fn(function() local m = vim.api.nvim_exec2("messages", {output=true}).output; local f = io.open("/tmp/nvim-diag-msgs.txt", "w"); if f then f:write(m); f:close() end; vim.cmd("qa!") end, 3000)' 2>&1
+nvim --headless -n -i NONE -c 'lua vim.defer_fn(function() io.stderr:write(vim.api.nvim_exec2("messages", {output=true}).output, "\n"); vim.cmd("qa!") end, 3000)' 2>&1
 ```
 
-The 3-second defer allows lazy-loaded plugins to initialize and emit messages.
-Read
-`/tmp/nvim-diag-msgs.txt` for the captured `:messages` output.
-
-If this command hangs or produces no output, fall back to:
+After the startup delay, read the captured output. If empty or timed out, try:
 
 ```bash
-nvim --headless -c 'redir! > /tmp/nvim-diag-msgs.txt | silent messages | redir END | qa!' 2>&1
+nvim --headless -n -i NONE -c 'lua io.stderr:write(vim.api.nvim_exec2("messages", {output=true}).output, "\n")' -c 'qa!' 2>&1
 ```
 
 #### 2c. Checkhealth
 
 ```bash
-nvim --headless -c 'checkhealth' -c 'lua vim.defer_fn(function() vim.cmd("w! /tmp/nvim-diag-health.txt"); vim.cmd("qa!") end, 5000)' 2>&1
+nvim --headless -n -i NONE -c 'checkhealth' -c 'lua local b = vim.api.nvim_get_current_buf(); vim.defer_fn(function() if vim.api.nvim_buf_is_valid(b) and vim.bo[b].filetype == "checkhealth" then io.stderr:write(table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), "\n"), "\n") else io.stderr:write("Health buffer unavailable\n") end; vim.cmd("qa!") end, 5000)' 2>&1
 ```
 
-Read `/tmp/nvim-diag-health.txt`, and also parse stderr/stdout from the
-`checkhealth`
-command itself. If the file is empty, truncated, or incomplete due to early
-failure,
-treat command output as authoritative and include any `ERROR`/`WARN` lines from
-stderr
-in findings.
+Parse both streams. Report missing or incomplete health output as unknown,
+not a clean bill of health. Include observed `ERROR`/`WARN` lines.
 
 #### 2d. Lazy.nvim plugin status
 
 ```bash
-nvim --headless -c 'lua vim.defer_fn(function() local ok, lazy = pcall(require, "lazy"); if ok then for _, p in ipairs(lazy.plugins()) do local s = p._.loaded and "loaded" or (p._.cond == false and "disabled" or "not-loaded"); io.stderr:write(s .. ": " .. p.name .. "\n") end end; vim.cmd("qa!") end, 3000)' 2>&1
+nvim --headless -n -i NONE -c 'lua vim.defer_fn(function() local ok, lazy = pcall(require, "lazy"); if ok then for _, p in ipairs(lazy.plugins()) do local s = p._.loaded and "loaded" or (p._.cond == false and "disabled" or "not-loaded"); io.stderr:write(s .. ": " .. p.name .. "\n") end end; vim.cmd("qa!") end, 3000)' 2>&1
 ```
 
 Note: Plugins configured with `lazy = true` will show as `not-loaded` in
@@ -124,7 +114,7 @@ that have error messages associated with them.
 #### 2e. Runtime dependency checks
 
 ```bash
-nvim --headless -c 'lua for _, cmd in ipairs({"fzf", "rg", "fd", "node", "git", "luarocks", "stylua", "lua-language-server"}) do io.stderr:write(cmd .. ": " .. (vim.fn.executable(cmd) == 1 and "found" or "MISSING") .. "\n") end; vim.cmd("qa!")' 2>&1
+nvim --headless -n -i NONE -c 'lua for _, cmd in ipairs({"fzf", "rg", "fd", "node", "git", "luarocks", "stylua", "lua-language-server"}) do io.stderr:write(cmd .. ": " .. (vim.fn.executable(cmd) == 1 and "found" or "MISSING") .. "\n") end; vim.cmd("qa!")' 2>&1
 ```
 
 **If any command hangs or fails**, note it in findings and continue with the
