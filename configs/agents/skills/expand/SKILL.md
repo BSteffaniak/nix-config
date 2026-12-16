@@ -20,13 +20,14 @@ turning concise internal notes into shareable documentation or explanations.
 
 ### 1. Identify the input text
 
-Follow the input identification rules in `_shared/text-transform-rules.md`. If
+Follow the input identification rules in `../_shared/text-transform-rules.md`.
+If
 the user provided text as an argument, use that. Otherwise, use the last
 assistant message.
 
 ### 2. Expand the text
 
-Apply all preservation rules from `_shared/text-transform-rules.md`, then
+Apply all preservation rules from `../_shared/text-transform-rules.md`, then
 rewrite the text with these goals:
 
 - **Elaborate on terse points.** If a bullet or sentence states a conclusion without explanation, add the reasoning or context behind it.
@@ -39,7 +40,7 @@ rewrite the text with these goals:
 ### 3. Output the result
 
 Print the expanded text directly. Follow the formatting rules in
-`_shared/text-transform-rules.md` — no preamble, no wrapper, just the
+`../_shared/text-transform-rules.md` — no preamble, no wrapper, just the
 transformed text.
 
 ## Rules
@@ -48,4 +49,4 @@ transformed text.
 - **Preserve code blocks verbatim.** Never modify code inside fenced blocks. Only expand the surrounding prose.
 - **No meta-commentary.** The output is the expanded text. Don't prepend "Here's the expanded version" or append "Let me know if you want more detail."
 - **No interaction.** This is a one-shot skill. Produce the output and stop. Don't ask follow-up questions.
-- **Respect the shared rules.** All constraints in `_shared/text-transform-rules.md` apply.
+- **Respect the shared rules.** All constraints in `../_shared/text-transform-rules.md` apply.

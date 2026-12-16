@@ -23,6 +23,9 @@ plan for later execution in the build agent.
 
 ## Steps
 
+Use the available Question schema for each gate. If unavailable, ask in chat
+and wait. A skipped response is not approval.
+
 ### 1. Resolve input mode and scope
 
 Determine the permission-planning input source before analyzing commands:
@@ -37,6 +40,9 @@ Determine the permission-planning input source before analyzing commands:
     {
       "header": "Input source",
       "question": "Which instructions should I use for this permission plan?",
+      "control": "radio",
+      "selection_mode": "single",
+      "custom": true,
       "options": [
         {
           "label": "Invocation text",
@@ -84,7 +90,7 @@ import subprocess, os
 
 def git_root():
     try:
-        out = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip()
+        out = subprocess.check_output(["git", "--no-pager", "rev-parse", "--show-toplevel"], text=True).strip()
         return Path(out)
     except Exception:
         return None
@@ -126,6 +132,9 @@ If exactly one candidate is found, set it as `REPO_ROOT`. Otherwise, use the
     {
       "header": "Select repo",
       "question": "Which nix config repo should I use for permission planning?",
+      "control": "radio",
+      "selection_mode": "single",
+      "custom": true,
       "options": [
         {
           "label": "~/.config/nix",
@@ -143,12 +152,26 @@ If exactly one candidate is found, set it as `REPO_ROOT`. Otherwise, use the
 
 #### Inspect baseline rules
 
-After `REPO_ROOT` is selected, enumerate plan-agent bash rules from:
+Identify the target client(s) and configuration first. Ask if unclear. Trace
+source declarations, not live settings. A shared fragment can affect other
+clients; report those effects even for a single-client request.
 
-- `configs/opencode/opencode.json`
-- `configs/agents/permissions/*.json`
-
-and build a baseline map of defaults, current allows, and current denies.
+1. Follow `home/lib/agent-permissions.nix` (`mkPermissions`) for the selected
+   `configs/agents/permissions/*.json` inputs. Respect auto-discovery vs ordered
+   includes, exclusions, yolo/restricted variant selection, shared overrides
+   and then client overrides. Do not merge every variant or flatten ordered layers.
+2. Read the relevant module under `home/modules/development/`:
+   - `bcode.nix`: start at `bcodeBasePermissionConfig` (plan command default
+     deny). Trace `permissionOverrides`, `forBcode`, `extraSettings` and the
+     `bash` to `command` conversion. Check `agent.plan.permission.command`
+     and whether `shell.run` is enabled. OpenCode JSON is not Bcode's base.
+   - `opencode.nix`: trace `configs/opencode/opencode.json`, provider settings,
+     merged permissions and `forLegacyTarget` for `agent.plan.permission.bash`.
+   - `pi.nix`: trace its own base, OpenCode and Pi overrides and the Pi legacy
+     compiler. Do not infer Pi behavior from another client's output.
+3. Record defaults, allows, asks, denies and their origins per target. Distinguish
+   source keys from generated keys. Mark unknown overrides or match semantics
+   unverified; do not claim an effective allow or deny from a fragment alone.
 
 ### 3. Generate candidate read-only permission rules
 
@@ -165,40 +188,17 @@ For each command family:
 
 #### Precision heuristics
 
-- Prefer `"<cmd> <safe-subcommand> *"` over `"<cmd> *"`.
-- Allow broad wildcard only when the command is inherently read-only in all common usages.
-- Add guard denies for ambiguous commands where read/write depends on flags.
-- Preserve existing repo conventions for key shape and ordering.
+Prefer exact forms. Only propose a wildcard when **every** matching form is
+safe under each affected matcher. Trailing arguments may add outputs or change
+behavior; for example, `ffmpeg -i * -f null -` does not rule out extra outputs.
+Do not rely on guessed deny ordering. If unsure, leave the form unapproved.
 
-#### Example candidate outputs
-
-For `file`:
+Example command entries (not a complete fragment):
 
 ```json
 {
-  "file": "allow",
-  "file *": "allow"
-}
-```
-
-For read-only `ffmpeg` inspection workflows (no file outputs):
-
-```json
-{
-  "ffmpeg *": "deny",
   "ffmpeg -version": "allow",
-  "ffmpeg -version *": "allow",
-  "ffmpeg -formats": "allow",
-  "ffmpeg -formats *": "allow",
-  "ffmpeg -codecs": "allow",
-  "ffmpeg -codecs *": "allow",
-  "ffmpeg -decoders": "allow",
-  "ffmpeg -decoders *": "allow",
-  "ffmpeg -encoders": "allow",
-  "ffmpeg -encoders *": "allow",
-  "ffmpeg -filters": "allow",
-  "ffmpeg -filters *": "allow",
-  "ffmpeg -i * -f null -": "allow"
+  "ffmpeg -formats": "allow"
 }
 ```
 
@@ -224,6 +224,9 @@ Then use the **Question tool**:
     {
       "header": "Rule review",
       "question": "What should I do with this permission pattern?",
+      "control": "radio",
+      "selection_mode": "single",
+      "custom": true,
       "options": [
         { "label": "Approve", "description": "Keep as-is and continue" },
         {
@@ -252,18 +255,18 @@ run in build mode.
 The handoff must include:
 
 1. **Selected repo root** (absolute path)
-2. **Files to update** under `configs/agents/permissions/`
+2. **Target clients and source files** (shared fragments or approved client overrides; never generated files)
 3. **Approved rule set** (only approved items)
 4. **Merge intent** (add/replace/remove per key)
 5. **Validation plan**:
-   - confirm `agent.plan.permission.bash` still defaults to deny
+   - verify deny-by-default on each compiled target using its own keys; include positive and negative cases and check unaffected clients
    - confirm only intended command patterns are newly allowed
    - confirm no mutating command families were accidentally broadened
 
 Also output a ready-to-paste build-agent prompt, for example:
 
 ```text
-Apply the following approved read-only plan-agent permission updates in <REPO_ROOT>:
+Apply the following approved read-only plan-agent permission updates in <REPO_ROOT> for <targets>:
 
 1) Edit <file A>:
 - add key "<pattern>": "allow"
@@ -297,6 +300,9 @@ Use the **Question tool** for final confirmation:
     {
       "header": "Final review",
       "question": "Does this permission plan look correct?",
+      "control": "radio",
+      "selection_mode": "single",
+      "custom": true,
       "options": [
         {
           "label": "Done",
@@ -312,7 +318,7 @@ Use the **Question tool** for final confirmation:
 }
 ```
 
-If the user provides custom text, apply those edits to the final output exactly.
+Recheck edited patterns for safety and obtain approval before including them.
 
 ## Rules
 
@@ -325,5 +331,5 @@ If the user provides custom text, apply those edits to the final output exactly.
 - **Never skip a gate.** Every decision gate (source selection, per-item review, final review) must be completed before finalizing output.
 - **Never act without user confirmation.** Only approved patterns appear in the final handoff.
 - **One item at a time.** Review command patterns individually; do not batch approvals.
-- **Respect user edits exactly.** If the user provides custom pattern text, preserve it faithfully in the final plan.
+- **Respect user edits exactly.** If the user provides custom pattern text, preserve the wording but flag unsafe or unverified forms outside the approved set.
 - **Truthful output.** Do not fabricate existing rules, file contents, or command safety claims.

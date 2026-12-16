@@ -20,13 +20,14 @@ sharing them with others.
 
 ### 1. Identify the input text
 
-Follow the input identification rules in `_shared/text-transform-rules.md`. If
+Follow the input identification rules in `../_shared/text-transform-rules.md`.
+If
 the user provided text as an argument, use that. Otherwise, use the last
 assistant message.
 
 ### 2. Condense the text
 
-Apply all preservation rules from `_shared/text-transform-rules.md`, then
+Apply all preservation rules from `../_shared/text-transform-rules.md`, then
 rewrite the text with these goals:
 
 - **Cut filler words and phrases.** Remove "essentially", "basically", "it's worth noting that", "in order to", "the reason for this is", and similar padding.
@@ -39,7 +40,7 @@ rewrite the text with these goals:
 ### 3. Output the result
 
 Print the condensed text directly. Follow the formatting rules in
-`_shared/text-transform-rules.md` — no preamble, no wrapper, just the
+`../_shared/text-transform-rules.md` — no preamble, no wrapper, just the
 transformed text.
 
 ## Rules
@@ -48,4 +49,4 @@ transformed text.
 - **Preserve code blocks verbatim.** Never modify code inside fenced blocks. Only tighten the surrounding prose.
 - **No meta-commentary.** The output is the condensed text. Don't prepend "Here's the condensed version" or append "Let me know if you want it shorter."
 - **No interaction.** This is a one-shot skill. Produce the output and stop. Don't ask follow-up questions.
-- **Respect the shared rules.** All constraints in `_shared/text-transform-rules.md` apply.
+- **Respect the shared rules.** All constraints in `../_shared/text-transform-rules.md` apply.

@@ -24,54 +24,17 @@ correctly deployed.
 
 ## Repo Structure
 
-Skills are managed as part of a nix configuration repo and deployed by
-home-manager. There are three skill roots with different purposes:
-
-- **Shared agent skills source of truth**: `configs/agents/skills/<skill-name>/SKILL.md` in the nix config repo
-- **Shared agent skills deploy to OpenCode**: `~/.config/opencode/skills/<skill-name>/SKILL.md` by nix (via `xdg.configFile`)
-- **Shared agent skills import into Pi**: copied into Pi's shared `agent-skills` root and loaded alongside Pi-native skills
-- **Shared agent skills deploy to Bcode**: merged into `~/.config/bcode/skills/` together with the Bcode-only skills
-- **Bcode-only skills source of truth**: `configs/bcode/skills/<skill-name>/SKILL.md`; they may link `../_shared/` resources and replace a shared skill of the same name in Bcode
-- **Pi-only skills source of truth**: `configs/pi/skills/<skill-name>/SKILL.md`
-- **Pi-only skills deploy to Pi**: `~/.pi/agent/skills/<skill-name>/SKILL.md`
-- **Default choice**: create shared skills under `configs/agents/skills/` unless the workflow is genuinely Pi-specific and should not be shared with OpenCode
-- **Auto-discovered**: The nix modules scan these source directories and deploy every directory they find. Creating a new skill directory is sufficient — no nix config edits are needed.
-- **NEVER create files directly in `~/.config/opencode/skills/`, `~/.pi/agent/skills/`, or `~/.pi/agent/agent-skills/`** — those directories are managed by nix and will be overwritten on rebuild.
-
-Use `configs/pi/skills/` only for skills that depend on Pi-specific behavior,
-such as Pi's JSONL session layout, Pi-only tools/extensions, or Pi workflows
-that do not apply to OpenCode. Use `configs/bcode/skills/` only for skills
-built on Bcode-native tools (for example `harness.*` delegation) that cannot
-work in OpenCode or Pi. Bcode-only skills should omit Claude-style
-`allowed-tools` such as `Bash(git:*)`: Bcode cannot resolve them and then asks
-before every tool call while the skill is active. For general agent workflows,
-Git/GitHub
-workflows, writing helpers, reviews, planning, and reusable procedures, use
-`configs/agents/skills/` so both OpenCode and Pi can use the skill.
+Read [skill sources and visibility](../_shared/skill-authoring.md) before
+choosing a root. Default to shared; use a native root only for a workflow
+that requires that client's capabilities. Confirm whether the user wants
+manual invocation or Bcode prompt discovery before proposing visibility changes.
 
 ### Finding the repo root
 
-The nix config repo is the one containing the `configs/agents/skills/` and
-`configs/pi/skills/` directories. Locate it:
-
-```bash
-git --no-pager rev-parse --show-toplevel
-```
-
-Then verify the relevant skills directory exists:
-
-```bash
-ls configs/agents/skills/
-```
-
-For an approved Pi-only skill, also verify:
-
-```bash
-ls configs/pi/skills/
-```
-
-If the current working directory is not inside the nix config repo, search for
-it by checking common locations or ask the user for the path.
+Use the supplied checkout or `git --no-pager rev-parse --show-toplevel`
+from inside the Nix checkout. Verify `configs/agents/skills/` and the chosen
+source root relative to that result. If outside the checkout, check the usual
+`~/.config/nix` and `~/.config/nixos` candidates or ask for the path.
 
 ### The `_shared/` directory
 
@@ -247,30 +210,27 @@ an explicit requirement.
 - **Gates** between steps: the skill pauses and asks the user to confirm, select, or decide before proceeding
 - The Question tool is used at each gate
 
-**Gate patterns** (use the Question tool):
+**Gate patterns**: Use the available Question schema, or ask in chat and
+wait if the tool is unavailable. Bcode takes a `questions` array. Ask for
+explicit inclusions; do not assume any checkbox starts selected or interpret
+a skipped question as approval. Adapt controls for other clients.
 
-- **Multi-select filter**: Present discovered items, let user deselect what they don't want. Use `multiple: true`. All items pre-selected by default.
+```json
+{
+  "questions": [
+    {
+      "header": "Select items",
+      "question": "Which items should I include?",
+      "control": "checkbox",
+      "selection_mode": "multiple",
+      "options": [{ "label": "Docs" }, { "label": "Tests" }]
+    }
+  ]
+}
+```
 
-  ```json
-  {
-    "header": "Select items",
-    "question": "Which items should I include?",
-    "multiple": true,
-    "options": [...]
-  }
-  ```
-
-- **Single-choice action**: Ask the user what to do next.
-  ```json
-  {
-    "header": "Action",
-    "question": "How should I proceed?",
-    "options": [
-      { "label": "Approve", "description": "..." },
-      { "label": "Skip", "description": "..." }
-    ]
-  }
-  ```
+For a single decision, use `control: "radio"` and `selection_mode: "single"`.
+Offer a custom answer when edits are welcome.
 
 **Characteristics**:
 
@@ -348,6 +308,9 @@ description:
     {
       "header": "Skill type",
       "question": "What pattern best fits this skill?",
+      "control": "radio",
+      "selection_mode": "single",
+      "custom": true,
       "options": [
         {
           "label": "Simple read-only",
@@ -381,7 +344,8 @@ description:
     {
       "header": "Tools needed",
       "question": "What tools and services does this skill need?",
-      "multiple": true,
+      "control": "checkbox",
+      "selection_mode": "multiple",
       "options": [
         {
           "label": "git",
@@ -425,6 +389,7 @@ a design outline:
 ## Design: <skill-name>
 
 **Pattern**: <pattern name>
+**Bcode visibility**: <manual / request advertisement / not applicable; note allowlist requirements>
 **Target root**: <configs/agents/skills / configs/pi/skills / configs/bcode/skills>
 **allowed-tools**: <tool list>
 **Shared resources**: <none / _shared/<name>.md>
@@ -448,6 +413,9 @@ Present this to the user for approval using the **Question tool**:
     {
       "header": "Skill design",
       "question": "Does this design look right?",
+      "control": "radio",
+      "selection_mode": "single",
+      "custom": true,
       "options": [
         {
           "label": "Approve",
@@ -483,6 +451,9 @@ for approval using the **Question tool**:
     {
       "header": "Draft review",
       "question": "Does this full SKILL.md draft look right?",
+      "control": "radio",
+      "selection_mode": "single",
+      "custom": true,
       "options": [
         {
           "label": "Approve",
@@ -547,15 +518,9 @@ After the final content bundle is approved, write the files:
    git --no-pager rev-parse --show-toplevel
    ```
 
-2. Verify the target directory doesn't already exist:
-
-   ```bash
-   ls configs/agents/skills/<skill-name>/ 2>/dev/null
-   ```
-
-   For an approved Pi-only or Bcode-only skill, check `configs/pi/skills/<skill-name>/` or `configs/bcode/skills/<skill-name>/` instead.
-
-   If it exists, warn the user and ask whether to overwrite.
+2. Check names and IDs across all source roots as described in the authoring
+   guide. Resolve conflicts before writing, including for variants. Only update
+   an existing source when the user explicitly approves that exact target.
 
 3. Write the SKILL.md:
    - Shared skill path: `<repo-root>/configs/agents/skills/<skill-name>/SKILL.md`
@@ -568,6 +533,7 @@ After the final content bundle is approved, write the files:
 
 5. Write any additional variant SKILL.md files:
    - Shared variant path: `<repo-root>/configs/agents/skills/<variant-name>/SKILL.md`
+   - Bcode-only variant path: `<repo-root>/configs/bcode/skills/<variant-name>/SKILL.md`
    - Pi-only variant path: `<repo-root>/configs/pi/skills/<variant-name>/SKILL.md`
 
 ### 6. Report completion
@@ -576,10 +542,10 @@ After writing files, report the final paths and deployment note:
 
 ```
 Created:
-- <configs/agents/skills or configs/pi/skills>/<skill-name>/SKILL.md
+- <approved source root>/<skill-name>/SKILL.md
 
-The skill will be auto-discovered and deployed on next nix rebuild.
-No other files need editing.
+Deployment: <flake inclusion and rebuild status>
+Bcode visibility: <frontmatter, allowlist status, outstanding steps or not applicable>
 ```
 
 Do not require a second approval gate after files are written. If the user asks
@@ -587,9 +553,9 @@ for changes after creation, apply those edits as a normal follow-up.
 
 ## Rules
 
-- **Never create files in managed deployment directories.** Do not write directly to `~/.config/opencode/skills/`, `~/.pi/agent/skills/`, or `~/.pi/agent/agent-skills/`. Always write to the nix repo source directories.
-- **Default to shared skills.** Write new skills to `configs/agents/skills/` unless the approved design is explicitly Pi-only because it depends on Pi-specific session layout, tools, extensions, or workflows.
-- **Pi-only skills go in `configs/pi/skills/`.** Use this directory only when the skill should be deployed to `~/.pi/agent/skills/` and not shared with OpenCode.
+- **Write only to the approved Nix source root**, never a managed deployment.
+- **Default to shared skills.** Use Pi-only or Bcode-only sources for client-specific requirements. Do not silently change prompt visibility.
+
 - **Only add to `_shared/` when genuinely shared.** Content must be referenced by 2 or more skill files. Single-skill reference material goes inline in the SKILL.md or in a subdirectory of the skill itself.
 - **`allowed-tools` must be minimal.** Only include tools the skill's instructions explicitly use. Over-permissioning is a security concern.
 - **Cross-platform by default.** Use `python3` for date math, SQLite, and scripting. Never use macOS-only (`date -v`) or GNU-only (`date -d`) commands without a cross-platform alternative.
