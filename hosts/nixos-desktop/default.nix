@@ -30,6 +30,10 @@
   # rebuild and reboot, rather than mounting over a live /tmp.
   boot.tmp.useTmpfs = false;
 
+  # SCSI generic devices (/dev/sg*): MakeMKV reaches optical drives through them
+  # (bdvd's last tier of Blu-ray decryption).
+  boot.kernelModules = [ "sg" ];
+
   fileSystems."/tmp" = {
     device = "/hdd/tmp";
     fsType = "none";
