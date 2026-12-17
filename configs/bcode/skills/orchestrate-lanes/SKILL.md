@@ -86,6 +86,21 @@ start the next wave instead of ending. Items that only a human can judge
 (visual taste, feel, playtesting) do not end the turn while engineering items
 remain; list them once and keep building.
 
+Keep the ledger as granular as the user's outcomes. When a plan enumerates
+assignments, the ledger tracks them, or groups that are delivered only when
+every member is. Never collapse many outcomes into a few broad items to make
+them easier to close. Mark an item `delivered` only when the evidence shows
+what the user asked for, not merely that tests passed or work landed. If your
+own evidence note concedes a gap ("feel not established", "still repetitive",
+"coverage incomplete"), the item is still `in_progress`, and the gap is the
+next task. Scope `blocked` to the exact thing that is blocked: split the item
+so its remainder stays actionable. A human sign-off becomes its own item and
+never blocks building. Contention you create yourself (your own lanes, builds
+or simulations) is a scheduling problem, not an external blocker: run that
+check in a quiet window you make. A good test: if the user asked "is it all
+done?" and your honest answer would be "no", the ledger is wrong. Fix it and
+keep going.
+
 Turn the ledger into a **ready queue** before the first delegation: split
 every actionable item into lane-sized tasks (one owner, a concrete outcome,
 an acceptance check), note dependencies, and pick a target concurrency from

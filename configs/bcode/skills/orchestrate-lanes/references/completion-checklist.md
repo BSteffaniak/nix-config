@@ -28,6 +28,13 @@ changes, not the last assignments or a green test suite.
   document the project has, not only the one you were last working from.
 - Does `harness.ledger` match reality: every delivered item has evidence, and
   every blocked item names its exact blocker?
+- Does each delivered item's evidence show the user's requested outcome
+  itself, with no concession of a remaining gap? Is the ledger at least as
+  granular as the plan's assignments? Does each blocked item cover only the
+  blocked part, with an external cause rather than your own load or a
+  schedule you control?
+- Would you honestly answer "yes, everything is done" if the user asked right
+  now? If not, update the ledger to match that answer and continue.
 - Walk the outcome ledger item by item. Is any item not started, in progress,
   or only planned (written into a plan or closeout document but not built)?
   If it is actionable, continue it now; a plan is not completion, and a
