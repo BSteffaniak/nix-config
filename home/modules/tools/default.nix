@@ -13,7 +13,7 @@ let
   cfg = config.myConfig.tools;
   claudeCode = pkgs.symlinkJoin {
     name = "claude-code-with-ca-certs";
-    paths = [ pkgs.unstable.claude-code ];
+    paths = [ pkgs.claude-code ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       # The bundled runtime does not reliably use the system CA bundle by default.

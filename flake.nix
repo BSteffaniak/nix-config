@@ -6,6 +6,12 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    # Packaging for Claude Code only (version comes from
+    # pkgs/claude-code/manifest.json via ./scripts/claude-code.sh), so it can
+    # be bumped independently of nixpkgs-unstable:
+    #   nix flake update nixpkgs-claude-code
+    nixpkgs-claude-code.url = "github:NixOS/nixpkgs/nixos-unstable";
+
     # Darwin uses darwin-specific branch for compatibility
     nixpkgs-darwin.url = "github:NixOS/nixpkgs/nixpkgs-25.11-darwin";
 

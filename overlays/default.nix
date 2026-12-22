@@ -21,6 +21,7 @@ in
   (overlay ./hex.nix)
   (overlay ./github-releases.nix)
   (overlay ./antigravity-cli.nix)
+  (overlay ./claude-code.nix)
   (overlay ./t3code-linux.nix)
   (overlay ./minecraft-plugins.nix)
 ]

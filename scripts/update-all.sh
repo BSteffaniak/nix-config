@@ -11,6 +11,7 @@ RUN_FLAKE=true
 RUN_SOURCE=true
 RUN_GITHUB=true
 RUN_ANTIGRAVITY=true
+RUN_CLAUDE_CODE=true
 ASSUME_YES=false
 
 usage() {
@@ -22,12 +23,14 @@ Update everything in one run:
   2. source-build hashes
   3. GitHub release versions
   4. Antigravity CLI version
+  5. Claude Code version
 
 Options:
       --no-flake     Skip 'nix flake update'
       --no-source    Skip source-build hash updates
       --no-github    Skip GitHub release updates
       --no-antigravity  Skip Antigravity CLI update
+      --no-claude-code  Skip Claude Code update
   -y, --yes          Skip confirmation prompt
   -h, --help         Show this help message
 
@@ -62,6 +65,10 @@ while [[ $# -gt 0 ]]; do
 		RUN_ANTIGRAVITY=false
 		shift
 		;;
+	--no-claude-code)
+		RUN_CLAUDE_CODE=false
+		shift
+		;;
 	-y | --yes)
 		ASSUME_YES=true
 		shift
@@ -78,7 +85,7 @@ while [[ $# -gt 0 ]]; do
 	esac
 done
 
-if [[ "$RUN_FLAKE" == false && "$RUN_SOURCE" == false && "$RUN_GITHUB" == false && "$RUN_ANTIGRAVITY" == false ]]; then
+if [[ "$RUN_FLAKE" == false && "$RUN_SOURCE" == false && "$RUN_GITHUB" == false && "$RUN_ANTIGRAVITY" == false && "$RUN_CLAUDE_CODE" == false ]]; then
 	echo "Error: nothing to do (all update steps are disabled)." >&2
 	echo "Use '$DISPLAY_PATH --help' for options." >&2
 	exit 1
@@ -109,6 +116,12 @@ else
 	echo "- Antigravity CLI: skipped (--no-antigravity)"
 fi
 
+if [[ "$RUN_CLAUDE_CODE" == true ]]; then
+	echo "- Claude Code: ./scripts/claude-code.sh update"
+else
+	echo "- Claude Code: skipped (--no-claude-code)"
+fi
+
 if [[ "$ASSUME_YES" == false ]]; then
 	if ! prompt_confirm; then
 		echo "Cancelled."
@@ -118,34 +131,42 @@ fi
 
 echo
 if [[ "$RUN_FLAKE" == true ]]; then
-	echo "[1/4] Updating flake inputs..."
+	echo "[1/5] Updating flake inputs..."
 	nix flake update --flake "$REPO_ROOT"
 else
-	echo "[1/4] Skipped flake input update."
+	echo "[1/5] Skipped flake input update."
 fi
 
 echo
 if [[ "$RUN_SOURCE" == true ]]; then
-	echo "[2/4] Updating source-build hashes..."
+	echo "[2/5] Updating source-build hashes..."
 	"$REPO_ROOT/scripts/source-build.sh" update --all
 else
-	echo "[2/4] Skipped source-build hash updates."
+	echo "[2/5] Skipped source-build hash updates."
 fi
 
 echo
 if [[ "$RUN_GITHUB" == true ]]; then
-	echo "[3/4] Updating GitHub release versions..."
+	echo "[3/5] Updating GitHub release versions..."
 	"$REPO_ROOT/scripts/github-release.sh" update --all
 else
-	echo "[3/4] Skipped GitHub release updates."
+	echo "[3/5] Skipped GitHub release updates."
 fi
 
 echo
 if [[ "$RUN_ANTIGRAVITY" == true ]]; then
-	echo "[4/4] Updating Antigravity CLI version..."
+	echo "[4/5] Updating Antigravity CLI version..."
 	"$REPO_ROOT/scripts/antigravity-cli.sh" update
 else
-	echo "[4/4] Skipped Antigravity CLI update."
+	echo "[4/5] Skipped Antigravity CLI update."
+fi
+
+echo
+if [[ "$RUN_CLAUDE_CODE" == true ]]; then
+	echo "[5/5] Updating Claude Code version..."
+	"$REPO_ROOT/scripts/claude-code.sh" update
+else
+	echo "[5/5] Skipped Claude Code update."
 fi
 
 echo

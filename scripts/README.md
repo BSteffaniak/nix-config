@@ -317,6 +317,25 @@ hashes. It refuses to write if platforms disagree on the version (mid-rollout).
 ./scripts/antigravity-cli.sh update --force   # Rewrite even if unchanged
 ```
 
+### `claude-code.sh` (Claude Code Version Tracker)
+
+Anthropic publishes Claude Code's native binaries with a per-release manifest
+(version and sha256 per platform) at `downloads.claude.ai`. nixpkgs'
+`claude-code` package accepts that manifest as an argument, so this script
+writes the latest one to `pkgs/claude-code/manifest.json` and
+`overlays/claude-code.nix` passes it to the package from the
+`nixpkgs-claude-code` pin. Only the manifest is downloaded.
+
+```bash
+./scripts/claude-code.sh check              # Is a newer version available?
+./scripts/claude-code.sh update             # Write manifest.json if so
+./scripts/claude-code.sh update 2.1.355     # Pin a specific version
+./scripts/claude-code.sh update --force     # Rewrite even if unchanged
+```
+
+To pick up packaging changes (wrapper, runtime deps) from nixpkgs, run
+`nix flake update nixpkgs-claude-code`.
+
 ### `update-all.sh` (Unified Update Helper)
 
 Runs all update steps in one command so you do not need to remember each script.
@@ -327,6 +346,7 @@ Runs all update steps in one command so you do not need to remember each script.
 2. `./scripts/source-build.sh update --all`
 3. `./scripts/github-release.sh update --all`
 4. `./scripts/antigravity-cli.sh update`
+5. `./scripts/claude-code.sh update`
 
 If any step fails, the script exits immediately so you can fix the issue before
 continuing.
@@ -344,6 +364,7 @@ continuing.
 - `--no-flake` - Skip flake input updates
 - `--no-source` - Skip source-build hash updates
 - `--no-antigravity` - Skip the Antigravity CLI update
+- `--no-claude-code` - Skip the Claude Code update
 - `--no-github` - Skip GitHub release updates
 - `-y, --yes` - Skip confirmation prompt
 - `-h, --help` - Show help text
