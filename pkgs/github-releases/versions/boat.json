@@ -1,0 +1,22 @@
+{
+    "version": "1.0.180",
+    "tag": "boat-cli-v1.0.180",
+    "platforms": {
+        "aarch64-darwin": {
+            "url": "https://github.com/ariana-dot-dev/agent-server/releases/download/boat-cli-v1.0.180/boat-darwin-arm64",
+            "sha256": "2e753d2939d5caac6e930ef1676392ad2959c6bfaa9e9af87460405e18ed689b"
+        },
+        "aarch64-linux": {
+            "url": "https://github.com/ariana-dot-dev/agent-server/releases/download/boat-cli-v1.0.180/boat-linux-arm64",
+            "sha256": "f83e3ab8e8f176bfda4cf7f7083faa2ea20efb72d0fbef58f499ef8e1bc459b3"
+        },
+        "x86_64-darwin": {
+            "url": "https://github.com/ariana-dot-dev/agent-server/releases/download/boat-cli-v1.0.180/boat-darwin-x64",
+            "sha256": "b258bee0c9b3b3eb72c779265762cdf46ea998d83827e16d37c642509752bb04"
+        },
+        "x86_64-linux": {
+            "url": "https://github.com/ariana-dot-dev/agent-server/releases/download/boat-cli-v1.0.180/boat-linux-x64",
+            "sha256": "880c6b8846f76436f423aa522488a5273a54ed98213d3870c079a5bddc5f4be0"
+        }
+    }
+}

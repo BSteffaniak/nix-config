@@ -116,6 +116,7 @@ in
     opencodeUpstream.enable = mkEnable "upstream OpenCode CLI";
     codexUpstream.enable = mkEnable "upstream Codex CLI";
     antigravity.enable = mkEnable "Google Antigravity CLI (agy)";
+    boat.enable = mkEnable "boat.dev cloud sandbox CLI";
     pi.enable = mkEnable "Pi coding agent CLI without managed config";
     sshenv = {
       enable = mkEnable "sshenv SSH-key-backed env vault";
@@ -233,6 +234,7 @@ in
       ])
       (lib.mkIf cfg.codexUpstream.enable [ codexLauncher ])
       (lib.mkIf cfg.antigravity.enable [ pkgs.antigravity-cli ])
+      (lib.mkIf cfg.boat.enable [ pkgs.boat ])
       (lib.mkIf cfg.pi.enable [ pkgs.pi ])
       (lib.mkIf cfg.sshenv.enable [ pkgs.sshenv ])
       (lib.mkIf cfg.worktreeSetup.enable [ pkgs.worktree-setup ])

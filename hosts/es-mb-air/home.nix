@@ -5,4 +5,6 @@
     ssh.fleet.enable = true;
     shared.completions.useCarapace = false;
   };
+
+  myConfig.cliTools.utilities.boat.enable = true;
 }

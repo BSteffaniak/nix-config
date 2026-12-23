@@ -1,0 +1,21 @@
+{
+    "owner": "ariana-dot-dev",
+    "repo": "agent-server",
+    "pname": "boat",
+    "binaryName": "boat",
+    "installedBinaryName": "boat",
+    "format": "executable",
+    "stripVersionPrefix": "boat-cli-v",
+    "latestReleaseUrl": "https://boat.dev/api/boat/cli/download?platform=linux-x64&channel=prod",
+    "platforms": {
+        "aarch64-darwin": "boat-darwin-arm64",
+        "x86_64-darwin": "boat-darwin-x64",
+        "aarch64-linux": "boat-linux-arm64",
+        "x86_64-linux": "boat-linux-x64"
+    },
+    "meta": {
+        "description": "CLI for boat.dev cloud sandboxes",
+        "homepage": "https://boat.dev",
+        "license": "mit"
+    }
+}

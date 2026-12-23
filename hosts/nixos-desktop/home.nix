@@ -97,6 +97,7 @@
       utilities.opencodeUpstream.enable = true;
       utilities.codexUpstream.enable = true;
       utilities.antigravity.enable = true;
+      utilities.boat.enable = true;
       utilities.sshenv.enable = true;
       utilities.clippier.enable = true;
       utilities.worktreeSetup.enable = true;
