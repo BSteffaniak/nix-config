@@ -129,13 +129,42 @@ get_asset_hash() {
 	return 1
 }
 
+# Print the release tag that a vendor download URL redirects to.
+# The redirect must point at a release asset of the configured repository.
+resolve_release_tag() {
+	local owner="$1"
+	local repo="$2"
+	local url="$3"
+	local location tag
+
+	if ! location=$(curl -fsS -o /dev/null -w '%{redirect_url}' "$url"); then
+		err "Could not reach $url"
+		return 1
+	fi
+
+	local prefix="https://github.com/$owner/$repo/releases/download/"
+	if [[ "$location" != "$prefix"*/* ]]; then
+		err "$url does not redirect to a release of $owner/$repo (got: ${location:-no redirect})"
+		return 1
+	fi
+
+	tag="${location#"$prefix"}"
+	echo "${tag%%/*}"
+}
+
 # Fetch release data from GitHub API
 fetch_release() {
 	local owner="$1"
 	local repo="$2"
 	local tag_pattern="${3:-}"
+	local latest_url="${4:-}"
 	local api_url="https://api.github.com/repos/$owner/$repo/releases/latest"
-	if [ -n "$tag_pattern" ]; then
+	if [ -n "$latest_url" ]; then
+		local tag
+		tag=$(resolve_release_tag "$owner" "$repo" "$latest_url") || return 1
+		api_url="https://api.github.com/repos/$owner/$repo/releases/tags/$tag"
+		tag_pattern=""
+	elif [ -n "$tag_pattern" ]; then
 		api_url="https://api.github.com/repos/$owner/$repo/releases?per_page=100"
 	fi
 
@@ -309,9 +338,10 @@ update_project() {
 
 	info "Fetching latest release for ${BOLD}$owner/$repo${NC}..."
 
-	local release_json tag_pattern
+	local release_json tag_pattern latest_url
 	tag_pattern=$(jq -r '.releaseTagPattern // empty' "$config_file")
-	release_json=$(fetch_release "$owner" "$repo" "$tag_pattern") || return 1
+	latest_url=$(jq -r '.latestReleaseUrl // empty' "$config_file")
+	release_json=$(fetch_release "$owner" "$repo" "$tag_pattern" "$latest_url") || return 1
 
 	local tag_name version
 	tag_name=$(echo "$release_json" | jq -r '.tag_name')
@@ -501,6 +531,24 @@ auto_detect_platforms() {
 	echo "$platforms_json"
 }
 
+# Mark a new config as bare executables when none of its assets is an archive.
+set_asset_format() {
+	local config_file="$1"
+	local updated
+
+	updated=$(jq '
+		if (.platforms | length) > 0 and
+			(.platforms | all(.[]; test("\\.(tar(\\.[a-z0-9]+)?|tgz|txz|tbz2?|zip|7z|gz|xz|bz2|zst)$"; "i") | not))
+		then .format = "executable"
+		else .
+		end' "$config_file")
+	printf '%s\n' "$updated" >"$config_file"
+
+	if jq -e '.format == "executable"' "$config_file" &>/dev/null; then
+		info "Assets are bare executables, not archives"
+	fi
+}
+
 # ── Add Logic (Interactive) ─────────────────────────────────────────
 cmd_add_interactive() {
 	header "Add New GitHub Release Project"
@@ -645,6 +693,7 @@ cmd_add_interactive() {
     }' >"$CONFIGS_DIR/$project_name.json"
 
 	success "Config written"
+	set_asset_format "$CONFIGS_DIR/$project_name.json"
 
 	# Step 12: Fetch version data
 	echo
@@ -857,6 +906,7 @@ cmd_add_non_interactive() {
 	fi
 
 	success "Config written: $CONFIGS_DIR/$project_name.json"
+	set_asset_format "$CONFIGS_DIR/$project_name.json"
 
 	# Fetch version data
 	update_project "$project_name"

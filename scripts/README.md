@@ -550,11 +550,22 @@ field:
 - `"binary"` (default) — copies only the single binary into `$out/bin`. Use for self-contained binaries.
 - `"directory"` — copies the entire archive's top-level directory into `$out/libexec/<pname>/` and installs a wrapper script at `$out/bin/<installedBinaryName>` that execs the binary. Use when the binary expects sibling files next to it (e.g. `pi` requires `package.json` alongside the executable).
 
+**Asset formats:** The optional `format` field says what each release asset is:
+
+- `"archive"` (default) — a `.tar.gz` or `.zip` containing the binary.
+- `"executable"` — the asset itself is the binary (e.g. `boat-darwin-arm64`). `add` sets this when none of the chosen assets has an archive extension.
+
 **Release selection:** By default, updates use GitHub's latest stable release.
 Set `releaseTagPattern` to a regular expression to select the newest published,
 non-draft matching release from the latest 100 releases (including prereleases).
 Asset names in `platforms` may contain `{version}`, expanded after
 `stripVersionPrefix` is applied.
+
+Set `latestReleaseUrl` when a repository mixes release channels or publishes so
+often that neither option finds the right release. It is the vendor's own
+download URL, which must redirect to a release asset of the configured
+repository; the update pins that release's tag. It takes precedence over
+`releaseTagPattern`.
 
 **T3 Code nightly:** `myConfig.tools.ai.t3code.enable` installs the pinned CLI
 and browser UI (`t3`), not the Electron desktop app. Run `t3` to open the UI,

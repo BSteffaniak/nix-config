@@ -25,6 +25,11 @@ let
   isTarGz = pkgs.lib.hasSuffix ".tar.gz" platformData.url;
   isZip = pkgs.lib.hasSuffix ".zip" platformData.url;
 
+  # format describes what each release asset is:
+  #   "archive"    - (default) a .tar.gz or .zip containing the binary
+  #   "executable" - the asset itself is the binary, whatever its file name
+  format = config.format or "archive";
+
   binaryName = config.binaryNames.${system} or (config.binaryName or config.pname);
   installedBinaryName = config.installedBinaryName or config.pname;
 
@@ -169,7 +174,13 @@ pkgs.stdenv.mkDerivation {
   ];
 
   unpackPhase =
-    if isTarGz then
+    if format == "executable" then
+      ''
+        cp "$src" "${binaryName}"
+      ''
+    else if format != "archive" then
+      throw "Unknown format '${format}' for ${config.pname}. Expected 'archive' or 'executable'."
+    else if isTarGz then
       ''
         tar xzf $src
       ''
@@ -178,7 +189,7 @@ pkgs.stdenv.mkDerivation {
         unzip $src
       ''
     else
-      throw "Unsupported archive format for ${platformData.url}";
+      throw "Unsupported archive format for ${platformData.url}. If the asset is a bare executable, set \"format\": \"executable\" in its config.";
 
   dontBuild = true;
   dontStrip = true;
