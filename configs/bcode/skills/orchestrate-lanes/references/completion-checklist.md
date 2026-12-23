@@ -22,23 +22,12 @@ changes, not the last assignments or a green test suite.
   commands, queued turns, and ownership transfers? Reconcile against
   `harness.context` so no child is missed. Interrupt requests, `settled` status,
   and worker reports alone do not establish acceptance.
-- Re-read the user's latest request verbatim. Does the ledger cover every
-  outcome in it, including follow-on clauses ("then continue with the rest
-  of the plan")? Reconcile the ledger against every plan, lane, and closeout
-  document the project has, not only the one you were last working from.
-- Does `harness.ledger` match reality: every delivered item has evidence, and
-  every blocked item names its exact blocker?
-- Does each delivered item's evidence show the user's requested outcome
-  itself, with no concession of a remaining gap? Is the ledger at least as
-  granular as the plan's assignments? Does each blocked item cover only the
-  blocked part, with an external cause rather than your own load or a
-  schedule you control?
-- Would you honestly answer "yes, everything is done" if the user asked right
-  now? If not, update the ledger to match that answer and continue.
-- Walk the outcome ledger item by item. Is any item not started, in progress,
-  or only planned (written into a plan or closeout document but not built)?
-  If it is actionable, continue it now; a plan is not completion, and a
-  passing validation matrix proves only what was built.
+- Reread the user's messages. Does the ledger cover every outcome in them,
+  including follow-on clauses ("then continue with the rest of the plan"), and
+  every plan and closeout document the project has?
+- Is every item true: delivered with evidence of the requested outcome itself,
+  blocked only for an external cause on exactly the blocked part? Anything only
+  planned, started or conceded as a gap is work to continue now.
 - Is the ready queue empty because its items were delivered, or only because
   it was never refilled? Does `harness.queue` show blocked tasks or a paused
   dispatch? Are background jobs still running (`shell.job`)? Split any

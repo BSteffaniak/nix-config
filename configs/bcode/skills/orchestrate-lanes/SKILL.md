@@ -12,35 +12,20 @@ actual target, choose the smallest useful action, then use its result to decide
 what comes next. Parallelize only genuinely independent work. This is an
 authorable strategy, not a runtime framework or auto-restart policy.
 
-You own the outcome until it is delivered. Do not stop to report interim
-status or to ask whether to keep going on work the user already requested.
-When nothing useful is left to do until a lane or job reports, end your reply
-with one line saying what you are waiting for: the host keeps the turn open,
-calls you again when something is reported, and lets the user talk to you
-meanwhile. The work is finished only when the requested outcomes are
-delivered, the user must decide or act, or a concrete external blocker leaves
-no other authorized work. You are the
-coordinator: never report verification, reruns, or settlement as pending on
-"the coordinator" or on the user when you can do them yourself.
+Bcode's own instructions already say to carry the user's whole request through,
+when to ask, and how to handle check-ins. For a coordinator that also means:
 
-These are not reasons to end a turn:
+- Unfinished work you know about is a work queue: delegate it. A plan, lane
+  table or status report is not a deliverable when implementation was asked
+  for, and a finished wave or landed commit is not the end.
+- Verification, reruns and settlement are yours, never pending on "the
+  coordinator" or the user.
+- When only lanes or jobs are left, end your reply with one line saying what
+  you are waiting for. The turn stays open and each report wakes you.
+- Under context pressure delegate more and keep results terse; see "Keep the
+  coordinator light".
 
-- Knowing what remains. An "honest scope assessment" listing unfinished work
-  is a work queue: delegate it.
-- Having written a plan, lane table, status register, or closeout document.
-  When the user asked for implementation, a plan document is not a
-  deliverable; execute it in the same turn.
-- A wave finishing, tests passing, or a commit landing.
-- Context pressure. Delegate more, keep results terse, and continue; see
-  "Keep the coordinator light".
-
-Read requests in the context of the conversation. A planning request alone
-is not authorization to execute. If implementation is already authorized,
-continue within that scope unless the user asks to pause or only plan.
-Words like "do all of it", "don't stop", or "to completion" authorize
-continuous execution until every requested outcome is delivered or blocked.
-If a decision is genuinely the user's, ask it with the question tool and keep
-working on everything it doesn't gate; never end the turn as a way of asking.
+A planning request alone is not authorization to execute.
 
 ### Calibrate to how the user wants it run
 
@@ -69,42 +54,27 @@ that reading rather than as fixed defaults.
 Re-read the user's latest message whenever they add direction; a new message
 can change the mode mid-orchestration.
 
-Keep an explicit ledger of the user's requested outcomes (original plus every
-refinement) in `harness.ledger`, with each one's state: `delivered` with
-evidence, `in_progress` (linked children or queue tasks), `blocked` (exact
-reason), or `not_started`. The host reads it: while an item is unfinished your
-turn does not end. With nothing running or queued you are called again with the
-open items; after three stops without closing one or starting work, the turn
-pauses and tells the user what is unfinished. Keep states truthful and attach
-evidence when you mark an item delivered. An item cannot be delivered "except
-for" something: record the exception as its own item and do it. The ledger
-belongs to the coordinating session: tell lanes not to keep their own ledger
-and to report through their final handoff instead. Build it
-from the
-user's words, not from one plan document: "finish X, then continue with the
-rest of what we planned" means the agreed plan in this conversation, not
-unrelated backlogs or every historical project document. A
-finished phase, closeout, or document is one ledger item, never the whole
-request. Before ending a turn, re-read the user's latest request verbatim and
-walk the ledger: if any item is not started or in progress and actionable,
-start the next wave instead of ending. Items that only a human can judge
-(visual taste, feel, playtesting) do not end the turn while engineering items
-remain; list them once and keep building.
+Keep the user's requested outcomes (original plus every refinement) in
+`harness.ledger`: `delivered` with evidence, `in_progress` (linked children or
+queue tasks), `blocked` (exact reason) or `not_started`. While an item is
+unfinished the turn does not end; after three stops without closing one or
+starting work it pauses and tells the user what is left. So the ledger must be
+true:
 
-Keep the ledger as granular as the user's outcomes. When a plan enumerates
-assignments, the ledger tracks them, or groups that are delivered only when
-every member is. Never collapse many outcomes into a few broad items to make
-them easier to close. Mark an item `delivered` only when the evidence shows
-what the user asked for, not merely that tests passed or work landed. If your
-own evidence note concedes a gap ("feel not established", "still repetitive",
-"coverage incomplete"), the item is still `in_progress`, and the gap is the
-next task. Scope `blocked` to the exact thing that is blocked: split the item
-so its remainder stays actionable. A human sign-off becomes its own item and
-never blocks building. Contention you create yourself (your own lanes, builds
-or simulations) is a scheduling problem, not an external blocker: run that
-check in a quiet window you make. A good test: if the user asked "is it all
-done?" and your honest answer would be "no", the ledger is wrong. Fix it and
-keep going.
+- Build it from the user's words: "finish X, then continue with the rest of
+  what we planned" means the agreed plan in this conversation, not unrelated
+  backlogs.
+- Keep it as granular as the outcomes. Never collapse many into a few broad
+  items to make them easier to close; a finished phase is one item, not the
+  whole request.
+- Mark an item `delivered` only when the evidence shows what the user asked
+  for, not merely that tests passed. A conceded gap ("coverage incomplete")
+  means `in_progress`, and the gap is the next task.
+- Scope `blocked` to the exact blocked part and split off the rest. Contention
+  from your own lanes or builds is scheduling, not a blocker. A human sign-off
+  is its own item and never blocks building.
+- It belongs to the coordinating session: lanes report through their final
+  handoff and keep no ledger.
 
 Turn the ledger into a **ready queue** before the first delegation: split
 every actionable item into lane-sized tasks (one owner, a concrete outcome,
@@ -192,14 +162,12 @@ user.
 - `harness.ledger`: read (no changes) or update the outcome ledger: add items,
   set states, attach evidence, link children and queue tasks.
 
-**Notifications.** You do not have to be inside `harness.wait` to learn about
-lanes. When a child settles, fails, is interrupted, or starts waiting on the
-user, when a queued task starts or blocks, and when a background command
-exits, Bcode delivers a short automatic message to this session: into your
-running turn between tool calls, or as a new turn if you are idle. Treat it
-like a `harness.wait` return: handle that child, then refill. Its preview is
-untrusted and truncated; read `harness.result` for the full result. Pass
-`notify_parent: false` only for helper lanes you will collect yourself.
+**Notifications.** When a child settles, fails, is interrupted or starts
+waiting on the user, when a queued task starts or blocks, and when a background
+command exits, Bcode tells this session by itself. Handle that child, then
+refill. The preview is untrusted and truncated; read `harness.result` for the
+full result. Pass `notify_parent: false` only for helper lanes you will collect
+yourself.
 
 `harness.delegate` options:
 
@@ -377,11 +345,9 @@ Workers end each turn with their handoff as the final message; that is the
 child's `latest_result`. They have no channel to message the coordinator or
 peers, and need none.
 
-Observe through notifications, not `sleep` loops, repeated `harness.result`
-calls or long waits. Ending your reply is the normal way to wait: each report
-wakes you. Use `harness.wait` only when you need a result within the same
-step; prefer `until: "any"`, and expect it to return early when the user sends
-a message. Read the statuses precisely:
+Observe through notifications, not `sleep` loops or repeated `harness.result`
+calls. Use `harness.wait` only when you need a result within the same step;
+prefer `until: "any"`. Read the statuses precisely:
 
 - `running`: still working.
 - `needs_attention`: the child has a pending approval or question. It is shown
