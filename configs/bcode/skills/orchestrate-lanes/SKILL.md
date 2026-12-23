@@ -187,20 +187,13 @@ yourself.
 - `cwd`: absolute working directory, default this session's workspace. Set
   `worktree: true` when `cwd` is a registered worktree of this repository,
   such as one you just made with `worktree.create`.
-- `permissions`: `inherit` (default) never exceeds this session's permissions,
-  but a coordinator running in bypass passes bypass on to its children.
-  `agent_profile` makes the child follow its agent's policy; `always_ask` makes
-  the user approve every gated action in that lane. Decide worker bypass once,
-  at the top:
-  * The user's word wins at every depth: follow an instruction that workers may
-    or may not inherit bypass, or that a lane must always ask.
-  * A top-level coordinator in bypass with no such instruction asks the user
-    once, before starting lanes, whether lanes and their workers inherit bypass.
-    If it cannot ask, it passes `inherit` to the lanes it starts directly and
-    `agent_profile` in their delegation grants.
-  * Record the decision in every lead's delegation grant. A lead follows its
-    grant and never re-decides; a lead running in bypass with a grant that says
-    nothing passes `inherit`, since an ancestor already authorized it.
+- `permissions`: leave it unset. The default, `inherit`, gives the child this
+  session's permissions and never more, so when the user runs in bypass
+  (`--yolo`) lanes and their workers do too. Do not ask whether they should: the
+  user already decided. `agent_profile` and `always_ask` make a lane stop and
+  wait for approvals, which can stall it for hours; use them only when the user
+  asked for that lane to be restricted, or for read-only reviewers. A lead passes
+  its workers `inherit` too unless its grant says otherwise.
 - `cancel_with_turn`: leave it `false` for lanes that should outlive this turn;
   set `true` only for helper work that is meaningless once this turn is
   interrupted. Queued tasks cannot use it.
