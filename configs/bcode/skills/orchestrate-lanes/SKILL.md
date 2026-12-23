@@ -135,8 +135,8 @@ replacement goal.
 
 Create, drive, and observe workers only through the native tools. Never shell
 out to `bcode` to create or steer sessions: the tools already run in this
-daemon, state, and configuration, and they route the workers' approvals to the
-user.
+daemon, state, and configuration, and they show the workers' approvals and
+questions to the user and to you.
 
 - `harness.context`: this session's ID, parent, nesting depth, workspace, model,
   agent profiles, existing children with status, and delegation limits. Call it
@@ -148,8 +148,9 @@ user.
   (default 300). Returns each child's status and latest result.
 - `harness.result`: one child's status, `latest_result`, and pending approvals
   or questions.
-- `harness.continue`: queue the child's next turn. It does not steer a turn that
-  is already running.
+- `harness.continue`: queue the child's next turn, or with `steer: true` hand a
+  message to the turn that is already running.
+- `harness.respond`: answer a child's pending approval or question.
 - `harness.interrupt`: request interruption; acknowledgement is not settlement.
 - `harness.enqueue` / `harness.queue` / `harness.dequeue` / `harness.dispatch`:
   a durable work queue for this session. Each task takes the `harness.delegate`
@@ -343,9 +344,11 @@ calls. Use `harness.wait` only when you need a result within the same step;
 prefer `until: "any"`. Read the statuses precisely:
 
 - `running`: still working.
-- `needs_attention`: the child has a pending approval or question. It is shown
-  to the user in this session's view; the coordinator cannot answer it. Tell
-  the user which lane is asking and what, and keep working on other lanes.
+- `needs_attention`: the child has a pending approval or question. Read
+  it with `harness.result` and answer it with `harness.respond` when it serves
+  the lane's task: you can approve what you could run yourself without asking.
+  Leave refused approvals and the user's own decisions to the user, who sees
+  the request too; say which lane is asking and what, and keep other lanes going.
 - `settled`: idle, not accepted. Review `latest_result` and the actual source.
 - `failed`, `failed_transient` or `interrupted`: the last turn did not finish normally. Inspect
   before deciding to continue, reassign, or stop. A transient provider or
@@ -363,9 +366,9 @@ follow the [history contract](../_shared/session-history.md) and
 read-only child history. Never use a CLI to drive delegated children.
 
 Prefer precise corrections in the existing worker session. Send them with
-`harness.continue` once the child has settled. To correct a running worker that
-is going wrong, `harness.interrupt` it, confirm it is `interrupted` with
-`harness.wait`, then `harness.continue` with the correction. Do not queue
+`harness.continue`, adding `steer: true` while the worker is still running. When
+its current work must stop at once, `harness.interrupt` it, confirm it is
+`interrupted` with `harness.wait`, then continue it with the correction. Do not queue
 duplicate corrections or competing turns.
 
 Keep the pipeline full. Schedule continuously, not in waves:
