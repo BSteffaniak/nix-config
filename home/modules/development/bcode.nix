@@ -217,6 +217,11 @@ let
     else
       { enabled = false; };
 
+  # New machines copy the one prepared with bcode's scripts/machine-base.sh.
+  machineSettings = lib.optionalAttrs config.myConfig.cliTools.utilities.boat.enable {
+    plugins.config."bcode.machines".copy_of = "base";
+  };
+
   baseSettings = {
     skills.prompt.sources.user_config = {
       advertise = "allowlist";
@@ -305,7 +310,12 @@ let
     };
   };
 
-  finalSettingsRaw = lib.recursiveUpdate (lib.recursiveUpdate baseSettings bcodePermissions) cfg.extraSettings;
+  finalSettingsRaw = lib.foldl' lib.recursiveUpdate { } [
+    baseSettings
+    machineSettings
+    bcodePermissions
+    cfg.extraSettings
+  ];
   finalSettings = normalizeBcodeAgentConfig (
     finalSettingsRaw
     // lib.optionalAttrs (cfg.sharedAuthPools != { }) {
