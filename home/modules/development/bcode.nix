@@ -217,7 +217,8 @@ let
     else
       { enabled = false; };
 
-  # New machines copy `base`, which `bcode machine prepare base` makes from these layers.
+  # New machines start from what `bcode machine prepare base` packed of these layers, or without a
+  # store (`bcode s3-store login`) from a copy of `base`.
   machineSettings =
     lib.optionalAttrs (config.myConfig.cliTools.utilities.boat.enable && cfg.package != null)
       {
@@ -228,16 +229,38 @@ let
           {
             profile = "dev";
             layers = {
-              rust.script = script "rust";
+              rust = {
+                script = script "rust";
+                always = "command -v cc pkg-config >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q build-essential libssl-dev pkg-config; }";
+                keeps = [
+                  ".cargo"
+                  "\${RUSTUP_HOME:-$HOME/.rustup}"
+                  ".local/bin/rustc-slots"
+                  ".local/bin/settle-target"
+                  ".local/bin/trim-target"
+                ];
+                exclude = [
+                  ".cargo/credentials*"
+                  "share/doc"
+                  "target/.rustc_info.json"
+                ];
+              };
               bcode = {
                 needs = [ "rust" ];
                 repository = "https://github.com/BSteffaniak/bcode";
                 script = script "bcode";
+                keeps = [ ".local/bin/bcode" ];
+                later = [ "bcode/target" ];
               };
               bmux = {
                 needs = [ "rust" ];
                 repository = "https://github.com/BSteffaniak/bmux";
                 script = script "bmux";
+                keeps = [
+                  ".local/bin/bmux"
+                  ".local/state/machine-base-bmux"
+                ];
+                later = [ "bmux/target" ];
               };
             };
             profiles.bare = { };
