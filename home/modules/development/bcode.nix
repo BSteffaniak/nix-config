@@ -217,10 +217,39 @@ let
     else
       { enabled = false; };
 
-  # New machines copy the one prepared with bcode's scripts/machine-base.sh.
-  machineSettings = lib.optionalAttrs config.myConfig.cliTools.utilities.boat.enable {
-    plugins.config."bcode.machines".copy_of = "base";
-  };
+  # New machines copy `base`, which `bcode machine prepare base` makes from these layers.
+  machineSettings =
+    lib.optionalAttrs (config.myConfig.cliTools.utilities.boat.enable && cfg.package != null)
+      {
+        plugins.config."bcode.machines" =
+          let
+            script = name: "${cfg.package.src}/scripts/machine-layers/${name}.sh";
+          in
+          {
+            profile = "dev";
+            layers = {
+              rust.script = script "rust";
+              bcode = {
+                needs = [ "rust" ];
+                repository = "https://github.com/BSteffaniak/bcode";
+                script = script "bcode";
+              };
+              bmux = {
+                needs = [ "rust" ];
+                repository = "https://github.com/BSteffaniak/bmux";
+                script = script "bmux";
+              };
+            };
+            profiles.bare = { };
+            profiles.dev = {
+              copy_of = "base";
+              layers = [
+                "bcode"
+                "bmux"
+              ];
+            };
+          };
+      };
 
   baseSettings = {
     skills.prompt.sources.user_config = {

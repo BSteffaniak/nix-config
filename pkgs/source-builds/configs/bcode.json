@@ -9,7 +9,6 @@
     "rustToolchain": "stable",
     "cargoBuildFlags": ["--package", "bcode", "--features", "distribution"],
     "providers": [
-        "bmux-mermaid-guest",
         "bcode-tesseract",
         "bcode-xray-web",
         "bcode-tui-web",
