@@ -1,0 +1,43 @@
+# Settings that only Bcode machines get. Nobody is there to answer, and a machine holds nothing but its
+# own checkouts, so the rules that protect a computer of mine do not apply. What an agent could break
+# from there is on GitHub.
+[agent.build.permission]
+external_directory = "allow"
+write = { "**" = "allow" }
+edit = { "**" = "allow" }
+
+# Tools of Bcode that change something ask unless they are named here.
+[agent.build.permission.tools]
+"feedback.report" = "allow"
+"git.clone" = "allow"
+"github.clone" = "allow"
+"harness.delegate" = "deny" # An agent has subagents of its own, and more sessions fill the machine.
+"harness.dispatch" = "deny"
+"workflow.run" = "deny"
+"workflow.spawn" = "deny"
+"worktree.create" = "allow"
+"worktree.remove" = "allow"
+
+[agent.build.permission.command_policy]
+version = 1
+
+# The last layer that matches a command decides, so this one replaces all rules from elsewhere.
+[[agent.build.permission.command_policy.layers]]
+command = { "*" = "allow" }
+
+[[agent.build.permission.command_policy.layers]]
+[agent.build.permission.command_policy.layers.command_patterns]
+"git <options>* merge ..." = "deny"
+"git <options>* pull ..." = "deny"
+"git <options>* push --force ..." = "deny"
+"git <options>* push -f ..." = "deny"
+"gh pr merge ..." = "deny"
+"gh release ..." = "deny"
+"gh repo delete ..." = "deny"
+"gh repo edit ..." = "deny"
+"gh secret ..." = "deny"
+"gh workflow ..." = "deny"
+"halt ..." = "deny"
+"poweroff ..." = "deny"
+"reboot ..." = "deny"
+"shutdown ..." = "deny"

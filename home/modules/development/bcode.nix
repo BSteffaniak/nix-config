@@ -228,6 +228,16 @@ let
           in
           {
             profile = "dev";
+            # What agents there are told and which one works on tasks: `create --task`.
+            instructions = [ "${./bcode-machines/instructions.md}" ];
+            agent = {
+              harness = "claude-code";
+              model = "opus"; # Opus 5.6, by the name that Claude Code offers it under
+            };
+            # Only for machines that are made for a task, not for computers of mine.
+            providers = lib.genAttrs [ "boat" "github" ] (_: {
+              config = [ "${./bcode-machines/unattended.toml}" ];
+            });
             layers = {
               rust = {
                 script = script "rust";
@@ -261,6 +271,11 @@ let
                   ".local/state/machine-base-bmux"
                 ];
                 later = [ "bmux/target" ];
+              };
+              moosicbox = {
+                needs = [ "rust" ];
+                repository = "https://github.com/MoosicBox/MoosicBox";
+                script = "${./bcode-machines/moosicbox.sh}";
               };
             };
             profiles.bare = { };
