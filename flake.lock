@@ -35,11 +35,11 @@
     "bcode-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1798342628,
-        "narHash": "sha256-HPGeNS7D7ou9ECq/7I3DU9j6ZlQR1dZOT9TnKgqa+f8=",
+        "lastModified": 1798383971,
+        "narHash": "sha256-Qp5BOtg9Sq5LFdUHpEyjVYrsfse1sKaLg3Hxs8XZNbw=",
         "ref": "refs/heads/master",
-        "rev": "8b50f2eaaac051148282f0c472194241e1365a75",
-        "revCount": 7516,
+        "rev": "1104a4cfff095b1e9653284aa0f78024a5c5a2a5",
+        "revCount": 7647,
         "type": "git",
         "url": "ssh://git@github.com/BSteffaniak/bcode"
       },
