@@ -155,7 +155,7 @@ in
       ++ (lib.optional cfg.includeDigitalOcean doctl)
       ++ (lib.optional cfg.includeGCP google-cloud-sdk)
       ++ (lib.optional cfg.includeAzure azure-cli)
-      ++ (lib.optional cfg.includeFlyctl flyctl);
+      ++ (lib.optional cfg.includeFlyctl unstable.flyctl);
 
     # Contributed through the shared shell channel rather than
     # home.sessionVariables directly: nushell (the default shell on some hosts)

@@ -20,4 +20,12 @@ else
         doCheck = false;
       });
     };
+
+    # Timing-sensitive tests miss their deadlines on a loaded machine, and one
+    # runs sandbox-exec, which is not permitted inside a Nix build.
+    unstable = prev.unstable // {
+      flyctl = prev.unstable.flyctl.overrideAttrs (_: {
+        doCheck = false;
+      });
+    };
   }
