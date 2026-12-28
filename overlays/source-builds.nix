@@ -61,7 +61,9 @@ let
       };
       pkgsByName = names: map (n: final.${n}) names;
       cargoBuildFlags = config.cargoBuildFlags or [ ];
-      nativeBuildInputs = pkgsByName (config.nativeBuildInputs or [ ]);
+      isDarwin = prev.stdenv.hostPlatform.isDarwin;
+      nativeBuildInputs =
+        pkgsByName (config.nativeBuildInputs or [ ]) ++ prev.lib.optional isDarwin final.llvmPackages.lld;
       buildInputs = pkgsByName (config.buildInputs or [ ]);
       withProviders =
         pkg:
@@ -93,6 +95,10 @@ let
             // prev.lib.optionalAttrs (config ? postInstallFile) {
               postInstall = builtins.readFile (hooksDir + "/${config.postInstallFile}");
             }
+            # The default Mach-O linker cuts the offsets it writes into the unwind table to 24 bits.
+            # In a program with more than 16 MiB of unwind information (Bcode), a panic then crashes
+            # instead of being caught. LLD leaves such an offset out, which the unwinder handles.
+            // prev.lib.optionalAttrs isDarwin { NIX_CFLAGS_LINK = "-fuse-ld=lld"; }
             // (config.env or { })
           )
         );
