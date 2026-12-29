@@ -24,7 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 CONFIGS_DIR="$REPO_ROOT/pkgs/source-builds/configs"
 HASHES_DIR="$REPO_ROOT/pkgs/source-builds/hashes"
-CARGO_VENDOR_PYTHONPATH="$REPO_ROOT/pkgs/source-builds/cargo-vendor-sitecustomize"
+CARGO_VENDOR_ENV="$REPO_ROOT/pkgs/source-builds/cargo-vendor-env.nix"
 FLAKE_LOCK="$REPO_ROOT/flake.lock"
 
 # ── Colors ──────────────────────────────────────────────────────────
@@ -240,14 +240,13 @@ compute_cargo_hash() {
 		cat <<EOF
 let
   pkgs = import $nixpkgs_path { system = builtins.currentSystem; };
-  cargoVendorPythonPath = builtins.toString $CARGO_VENDOR_PYTHONPATH;
   fetchCargoVendor = import $REPO_ROOT/pkgs/source-builds/fetch-cargo-vendor.nix { inherit pkgs; };
 in
 fetchCargoVendor {
   src = $vendor_src;
   name = "${pname}-vendor";
   hash = "";
-  env.PYTHONPATH = cargoVendorPythonPath;
+  env = import $CARGO_VENDOR_ENV;
 }
 EOF
 	)
@@ -344,7 +343,7 @@ import $REPO_ROOT/pkgs/source-builds/providers {
         src = $store_path;
         name = "${pname}-vendor";
         hash = "$cargo_hash";
-        env.PYTHONPATH = builtins.toString $CARGO_VENDOR_PYTHONPATH;
+        env = import $CARGO_VENDOR_ENV;
       };
 }
 EOF

@@ -86,7 +86,7 @@ let
               version = "unstable";
               inherit (source) src;
               ${config.hashField} = source.hashes.${config.hashField};
-              depsExtraArgs.env.PYTHONPATH = "${../pkgs/source-builds/cargo-vendor-sitecustomize}";
+              depsExtraArgs.env = import ../pkgs/source-builds/cargo-vendor-env.nix;
               doCheck = config.doCheck or true;
             }
             // prev.lib.optionalAttrs (cargoBuildFlags != [ ]) { inherit cargoBuildFlags; }
