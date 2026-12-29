@@ -11,8 +11,13 @@ edit = { "**" = "allow" }
 "feedback.report" = "allow"
 "git.clone" = "allow"
 "github.clone" = "allow"
-"harness.delegate" = "deny" # An agent has subagents of its own, and more sessions fill the machine.
-"harness.dispatch" = "deny"
+# Subagents, of any kind and as many as the work needs.
+"harness.continue" = "allow"
+"harness.delegate" = "allow"
+"harness.dequeue" = "allow"
+"harness.dispatch" = "allow"
+"harness.enqueue" = "allow"
+"harness.interrupt" = "allow"
 "workflow.run" = "deny"
 "workflow.spawn" = "deny"
 "worktree.create" = "allow"
