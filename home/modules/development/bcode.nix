@@ -833,6 +833,30 @@ let
       sshenv = cfg.providers.zen.sshenv;
     };
 
+    # Uses the account of `bcode auth login opencode-go`, so nothing is exported to the shell.
+    go = {
+      providerPluginId = "bcode.openai-compatible";
+      model = cfg.providers.go.model;
+      authProfile = "opencode-go";
+      settings = {
+        base_url = "https://opencode.ai/inference/go/openai/v1";
+        dialect = "chat_completions";
+        auth_mode = "api_key";
+        catalog_provider_id = "opencode-go";
+      };
+      auth = {
+        backend = "sshenv";
+        provider_id = "opencode-go";
+        owner_plugin_id = "bcode.openai-compatible";
+        scheme = "api_key";
+        map.api_key.key = "BCODE_OPENCODE_GO_API_KEY";
+        settings = {
+          profile = "opencode-go";
+          vault = cfg.authVaultPath;
+        };
+      };
+    };
+
     xai =
       mkOpenAiProfile {
         model = cfg.providers.xai.model;
@@ -1335,6 +1359,12 @@ in
           profile = "opencode-zen";
           envOnly = true;
         };
+      };
+
+      go.model = lib.mkOption {
+        type = lib.types.str;
+        default = "deepseek-v4.1-flash";
+        description = "OpenCode Go model used by bcode-go.";
       };
 
       brouter = {
