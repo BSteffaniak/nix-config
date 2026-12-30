@@ -7,6 +7,8 @@
     ./awake.nix
     ./casks.nix
     ./cloudflare-warp.nix
+    ./command-line-tools.nix
+    ./debloat.nix
     ./hex.nix
     ./homebrew.nix
     ./keepingyouawake.nix
