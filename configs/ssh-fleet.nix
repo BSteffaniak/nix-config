@@ -27,6 +27,10 @@
       publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE3d+IwaU22iepYcAz2NhZQ7gHI/4Eymx52pTVzXTGQn";
       hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDZySxzEv9eHGyfcGHhqsGK/z7Qq21Ksjmj3uip1Vpz6";
     };
+    braden-m4 = {
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN4/d+0cgpsuom0pqAyg8LVALL+uZZJfq4n0jeZ1U6n4";
+      hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM2sv+6Jf9WDTLqS9rTp1VmeP/YtKsY2CnUgZdlSNxXS";
+    };
     ubuntu-laptop = {
       publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICB9kRSg8pc0N1Vt68W+IOKr8TgH2XS/pFl4xsyey3HA";
       hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGP5c6F4QDNg/C1plqGwMIt6gyGPhPo9ebDbFw2+7csR";

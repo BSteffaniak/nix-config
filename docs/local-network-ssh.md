@@ -9,6 +9,7 @@ system hostnames remain unchanged so rebuild auto-detection keeps working.
 | `mac-studio`    | `mac-studio.local`    | `bsteffaniak` |
 | `macbook-air`   | `macbook-air.local`   | `braden`      |
 | `nixos-desktop` | `nixos-desktop.local` | `braden`      |
+| `braden-m4`     | `braden-m4.local`     | `braden`      |
 | `ubuntu-laptop` | `ubuntu-laptop.local` | `braden`      |
 
 This table illustrates the current inventory; configuration is generated from
