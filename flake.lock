@@ -51,11 +51,11 @@
     "bmux-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1794276415,
-        "narHash": "sha256-o5NnpHdD60G0Q/lrUCi6UTe+aA3m9zhInmjMapCjmnQ=",
+        "lastModified": 1798659400,
+        "narHash": "sha256-aE4AEwDPULW8bs9O7K2yZnDtuzz0IkBf/l7JAxWH03E=",
         "ref": "refs/heads/master",
-        "rev": "0421255717247726f56979614922514c3506f2b3",
-        "revCount": 2699,
+        "rev": "1c3be2df8725f6c8ff9206d013229448207ac026",
+        "revCount": 6734,
         "type": "git",
         "url": "ssh://git@github.com/BSteffaniak/bmux"
       },

@@ -1,5 +1,3 @@
-# bmux builds its Mermaid guest from its own tree; see
-# pkgs/source-builds/bmux-mermaid-guest.nix.
 { inputs }:
 final: prev:
 let
@@ -16,10 +14,6 @@ let
       rustc = final.rustStable;
     };
   };
-  mermaidGuest = import ../pkgs/source-builds/bmux-mermaid-guest.nix {
-    pkgs = final;
-    inherit fetchCargoVendor;
-  };
 in
 if source == null then
   { }
@@ -29,12 +23,6 @@ else
       cargo = final.rustStable;
       rustc = final.rustStable;
     };
-    guest = mermaidGuest.build {
-      name = "bmux-mermaid-guest";
-      source = mermaidGuest.treeSource source.src;
-      hash = source.hashes.guestCargoHash;
-      toolchain = final.rustStable;
-    };
   in
   {
     bmux = (hostPlatform.buildRustPackage.override { inherit fetchCargoVendor; }) {
@@ -43,12 +31,10 @@ else
       inherit (source) src;
       cargoHash = source.hashes.cargoHash;
       depsExtraArgs.env.PYTHONPATH = "${../pkgs/source-builds/cargo-vendor-sitecustomize}";
-      BMUX_MERMAID_WASM_PATH = "${guest}/lib/mermaid.wasm";
       cargoBuildFlags = [
         "--package"
         "bmux_cli"
       ];
       doCheck = false;
-      passthru.mermaidGuest = guest;
     };
   }

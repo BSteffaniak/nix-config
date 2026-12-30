@@ -1,4 +1,4 @@
-# BMUX's Mermaid renderer embeds a wasm "guest" that its build.rs normally
+# Older BMUX Mermaid renderers (`bmux_mermaid_render`) embed a wasm "guest" that their build.rs normally
 # compiles with a nested, networked `cargo build`. That cannot work in the Nix
 # sandbox, so packagers build the guest here and hand it over through
 # BMUX_MERMAID_WASM_PATH.
@@ -8,7 +8,6 @@
 # renderer a package embeds, and no flake pins have to be kept in step.
 #
 #   vendoredSource cargoDeps   guest inputs from a consumer's vendored crates
-#   treeSource src             guest inputs from a bmux source checkout
 #   vendor { name, source, hash }   offline deps for the guest's own Cargo.lock
 #   build  { name, source, hash, toolchain }   the guest (lib/mermaid.wasm)
 #
@@ -46,13 +45,6 @@ rec {
       }
       render=$(only bmux_mermaid_render)
       fonts=$(only bmux_fonts)
-    '');
-
-  treeSource =
-    src:
-    pkgs.runCommand "bmux-mermaid-guest-source" { } (assemble ''
-      render=${src}/packages/mermaid-render
-      fonts=${src}/packages/fonts
     '');
 
   vendor =

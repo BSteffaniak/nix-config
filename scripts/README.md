@@ -235,11 +235,11 @@ Nix reads at evaluation time. These files must be committed to git so all
 machines use the same hashes.
 
 For packages with a separate Cargo workspace, `additionalCargoLocks` maps extra
-hash fields to lockfile paths within the pinned source. For example, bmux maps
-`guestCargoHash` to `packages/mermaid-render/guest/Cargo.lock.in`. Updating bmux
-fetches and validates both dependency sets before writing either hash, even if
-the revision is unchanged but an additional hash is missing. These downloaded
-sources live only in the Nix store, never in this repository.
+hash fields to lockfile paths within the pinned source, such as
+`{ "guestCargoHash": "guest/Cargo.lock.in" }`. Updating such a package fetches
+and validates every dependency set before writing any hash, even if the revision
+is unchanged but an additional hash is missing. These downloaded sources live
+only in the Nix store, never in this repository.
 
 Packages whose build scripts would fetch or build extra inputs over the network
 list **providers** (`"providers": [...]`, see
