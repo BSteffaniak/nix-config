@@ -63,7 +63,9 @@ case "$HOST_TYPE" in
 "nixos")
 	FLAKE_PATH="path:$SCRIPT_DIR#$HOST_NAME"
 	BASE_REBUILD_CMD="nixos-rebuild"
-	NEEDS_SUDO=true
+	# Evaluate and fetch as the invoking user so git+ssh inputs use their SSH
+	# keys; nixos-rebuild elevates only for activation (--sudo, added below).
+	NEEDS_SUDO=false
 	PLATFORM="NixOS"
 	CURRENT_SYSTEM="/run/current-system"
 	;;
@@ -258,6 +260,10 @@ elif [[ "$PLATFORM" == "Home-Manager" ]]; then
 # ── Normal Rebuild (NixOS / Darwin) ───────────────────────────────
 else
 	echo "Rebuilding $CURRENT_HOSTNAME ($PLATFORM using $FLAKE_PATH)..."
+
+	if [[ "$PLATFORM" == "NixOS" ]]; then
+		EXTRA_ARGS=(--sudo ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"})
+	fi
 
 	if [[ "$NEEDS_SUDO" == true ]]; then
 		echo "   Command: sudo $BASE_REBUILD_CMD $ACTION --flake \"$FLAKE_PATH\" ${EXTRA_ARGS[*]:-}"
