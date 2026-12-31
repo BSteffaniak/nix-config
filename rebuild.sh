@@ -63,23 +63,18 @@ case "$HOST_TYPE" in
 "nixos")
 	FLAKE_PATH="path:$SCRIPT_DIR#$HOST_NAME"
 	BASE_REBUILD_CMD="nixos-rebuild"
-	# Evaluate and fetch as the invoking user so git+ssh inputs use their SSH
-	# keys; nixos-rebuild elevates only for activation (--sudo, added below).
-	NEEDS_SUDO=false
 	PLATFORM="NixOS"
 	CURRENT_SYSTEM="/run/current-system"
 	;;
 "darwin")
 	FLAKE_PATH="path:$SCRIPT_DIR#$HOST_NAME"
 	BASE_REBUILD_CMD="darwin-rebuild"
-	NEEDS_SUDO=true
 	PLATFORM="Darwin"
 	CURRENT_SYSTEM="/run/current-system"
 	;;
 "home-manager")
 	FLAKE_PATH="path:$SCRIPT_DIR#${HOST_USERNAME}@${HOST_NAME}"
 	BASE_REBUILD_CMD="home-manager"
-	NEEDS_SUDO=false
 	PLATFORM="Home-Manager"
 	CURRENT_SYSTEM=""
 	;;
@@ -258,20 +253,32 @@ elif [[ "$PLATFORM" == "Home-Manager" ]]; then
 	"${HOME_MANAGER_CMD[@]}" switch --flake "$FLAKE_PATH" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 
 # ── Normal Rebuild (NixOS / Darwin) ───────────────────────────────
+# Evaluate and fetch as the invoking user so git+ssh inputs use their SSH keys;
+# only activation runs as root.
+elif [[ "$PLATFORM" == "NixOS" ]]; then
+	echo "Rebuilding $CURRENT_HOSTNAME ($PLATFORM using $FLAKE_PATH)..."
+	echo "   Command: $BASE_REBUILD_CMD $ACTION --sudo --flake \"$FLAKE_PATH\" ${EXTRA_ARGS[*]:-}"
+	echo ""
+	$BASE_REBUILD_CMD "$ACTION" --sudo --flake "$FLAKE_PATH" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 else
 	echo "Rebuilding $CURRENT_HOSTNAME ($PLATFORM using $FLAKE_PATH)..."
+	echo "   Command: $BASE_REBUILD_CMD build --flake \"$FLAKE_PATH\" ${EXTRA_ARGS[*]:-}"
+	echo ""
 
-	if [[ "$PLATFORM" == "NixOS" ]]; then
-		EXTRA_ARGS=(--sudo ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"})
-	fi
+	# darwin-rebuild has no --sudo and refuses to switch unless root, so build
+	# first, then do the two root steps of `switch`: set the profile, activate.
+	# The result link also keeps the build from being garbage collected.
+	BUILD_DIR="$(mktemp -d)"
+	trap 'rm -rf "$BUILD_DIR"' EXIT
+	(cd "$BUILD_DIR" && $BASE_REBUILD_CMD build --flake "$FLAKE_PATH" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"})
 
-	if [[ "$NEEDS_SUDO" == true ]]; then
-		echo "   Command: sudo $BASE_REBUILD_CMD $ACTION --flake \"$FLAKE_PATH\" ${EXTRA_ARGS[*]:-}"
-		echo ""
-		sudo $BASE_REBUILD_CMD $ACTION --flake "$FLAKE_PATH" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
-	else
-		echo "   Command: $BASE_REBUILD_CMD $ACTION --flake \"$FLAKE_PATH\" ${EXTRA_ARGS[*]:-}"
-		echo ""
-		$BASE_REBUILD_CMD $ACTION --flake "$FLAKE_PATH" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+	if [ ! -L "$BUILD_DIR/result" ]; then
+		echo "No system was built (e.g. --dry-run); nothing to activate."
+		exit 0
 	fi
+	SYSTEM_CONFIG="$(readlink "$BUILD_DIR/result")"
+
+	echo "Activating $SYSTEM_CONFIG (requires sudo)..."
+	sudo -H "$(command -v nix-env)" -p /nix/var/nix/profiles/system --set "$SYSTEM_CONFIG"
+	sudo -H "$SYSTEM_CONFIG/sw/bin/darwin-rebuild" activate
 fi
